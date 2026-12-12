@@ -4,6 +4,10 @@
 |---|---|---|
 | `cars/m5.glb` — "2018 BMW M5 (F90)" ([Sketchfab](https://sketchfab.com/3d-models/2018-bmw-m5-f90-7e76fd2d8b6d4d29b3da2b87936f826d)) | OUTPISTON ([profile](https://sketchfab.com/outpiston)) | [CC BY-NC-SA 4.0](http://creativecommons.org/licenses/by-nc-sa/4.0/) — **credit required, non-commercial use only, share-alike** |
 | `props/kenney/*` — City Kit (Roads) | [Kenney](https://www.kenney.nl) | CC0 |
+| `props/stylized_nature/*` — Stylized Nature MegaKit (Standard): trees, bushes, grass, flowers, rocks (converted to GLB, textures resized, TwistedTree leaves re-coloured green) | [Quaternius](https://quaternius.com) | CC0 |
+| `props/quaternius_nature/*` — Ultimate Nature Pack: palm trees, corn, wheat (converted from OBJ to GLB) | [Quaternius](https://quaternius.com) | CC0 |
+| `props/downtown_city/*` — Downtown City MegaKit (Standard): Building_Large_2, Building_Medium_2_001, Building_Small_1 (simplified, glass / interior floors removed) | [Quaternius](https://quaternius.com) | CC0 |
+| `hdri/cedar_bridge_sunset_2k.hdr`, `hdri/hansaplatz_2k.hdr` — cedar_bridge_sunset (sunset preset) and hansaplatz (night lighting), converted from the 2K EXR | [Poly Haven](https://polyhaven.com) | CC0 |
 | `textures/asphalt_*` — asphalt_02 (resized to 2K) | [Poly Haven](https://polyhaven.com) | CC0 |
 | `hdri/german_town_street_2k.hdr` — german_town_street (converted from the 4K EXR) | [Poly Haven](https://polyhaven.com) | CC0 |
 | `audio/engine_bank.*` — engine loops cut from "Tuned BMW speeding up" ([Freesound #474997](https://freesound.org/s/474997/)) | neilraouf | Check the licence shown on the Freesound page and follow its attribution/non-commercial terms |
