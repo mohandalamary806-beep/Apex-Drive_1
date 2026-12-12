@@ -60,6 +60,7 @@ js/main.js               Game loop, state machine, collisions, glue
 js/physics.js            Vehicle dynamics        js/cars.js      Car database
 js/carModel.js           Procedural cars + cockpit   js/world.js   Highway, sky, lighting
 js/traffic.js            AI traffic              js/cameras.js   Interior / chase / cinematic
+js/scenery.js            Roadside models (trees, palms, crops, buildings) streamed per road chunk
 js/audio.js              Engine recording + synth audio   js/input.js  Keyboard + gamepad
 js/ui.js, settings.js    Menus, translations     vendor/         three.js (MIT)
 ```
@@ -67,6 +68,9 @@ Add a car by appending an entry to `js/cars.js` (mass, gearing, torque, `shape` 
 
 ## Engine sound (`js/audio.js`, `assets/audio/`)
 The old synthesised engine has been removed. `engine_bank.wav/.json` holds 7 seamless loops cut from the recording (4 under throttle at ~3.3k / 5.1k / 5.6k / 6.2k rpm, 3 coasting at ~2.7k–3.4k rpm), pitch-flattened so each one has a constant engine pitch. Every frame `mixEngine()` picks the two loops nearest to the current RPM, resamples them (`playbackRate`) so the pitch matches the RPM, crossfades them, and blends loaded ↔ coasting with the throttle. The recording has no idle, so below ~1.9k rpm the pitch is compressed and the lowest loops play at about half speed. `sound.rec` in `js/cars.js` is a per-car pitch multiplier. If the files in `assets/audio/` are missing the engine is silent (an error is logged to the console).
+
+## Roadside scenery (`js/scenery.js`, `assets/props/`)
+Real models (Quaternius, CC0) are instanced along the highway. The road is split into ~800 m zones: **green** (broadleaf / pine / twisted trees, bushes, grass, flowers), **palm** (palm trees + corn / wheat fields), **town** (buildings with lit windows at night) and **wild** (pines, dead trees, rocks). Models live in `assets/props/stylized_nature`, `quaternius_nature`, `downtown_city` (one GLB per group, licence next to each). The day / sunset / night presets use their own HDRI (`assets/hdri/`). If a GLB is missing the world falls back to its old procedural trees / blocks.
 
 ## Notes
 - BMW, Mercedes-Benz and AMG names/logos are trademarks of their respective owners; this is a non-commercial fan project. The M3, E 63 S and GT R are procedural and original; the M5 uses a third-party model, see `assets/CREDITS` for its author and licence (CC BY-NC-SA 4.0: non-commercial use only).

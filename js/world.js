@@ -3,6 +3,7 @@ import * as Road from './road.js';
 import { RGBELoader } from '../vendor/addons/RGBELoader.js';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/addons/BufferGeometryUtils.js';
+import { Scenery } from './scenery.js';
 
 export const QUALITY = {
   low: { pr: 1, shadows: false, shadowMap: 1024, view: 700, trees: 22, buildings: 3 },
@@ -204,10 +205,12 @@ export class World {
     this.mat.building.emissiveIntensity = t.night * 1.4;
     this.mat.lamp.color.setHex(t.night > 0.5 ? 0xffe0a0 : t.night > 0 ? 0xffd9a0 : 0xcfd2d6).multiplyScalar(t.night > 0 ? 2.5 : 1);
     this.mat.crown.color.setScalar(t.night > 0.5 ? 0.35 : 1);
-    const real = name === 'day' && this.hdri; // photographed sky + lighting for the day preset
-    u.useHdri.value = real ? 1 : 0;
+    const real = (this.hdris && this.hdris[name]) || (name === 'day' && this.hdri ? { tex: this.hdri, env: this.hdriEnv, sky: true } : null); // photographed sky + lighting per preset (night keeps the starry sky, takes only its lighting)
+    u.useHdri.value = real && real.sky ? 1 : 0;
+    if (real) u.hdri.value = real.tex;
+    if (this.scenery) this.scenery.setNight(t.night);
     this.mat.lamp.visible = t.night > 0;
-    if (real) { this.scene.environment = this.hdriEnv; }
+    if (real) { this.scene.environment = real.env; }
     else {
       if (this.envRT) this.envRT.dispose();
       this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
@@ -217,7 +220,7 @@ export class World {
 
   /** Loads the real assets (HDRI sky, PBR asphalt, Kenney road props). Missing files simply fall back to procedural art. */
   async loadAssets(progress) {
-    const base = new URL('../assets/', import.meta.url).href, tl = new THREE.TextureLoader(), steps = 4;
+    const base = new URL('../assets/', import.meta.url).href, tl = new THREE.TextureLoader(), steps = 5;
     let done = 0; const tick = () => progress && progress(++done / steps);
     try { // HDRI: sky, reflections and ambient light
       const hdr = await new RGBELoader().loadAsync(base + 'hdri/german_town_street_2k.hdr');
@@ -225,6 +228,14 @@ export class World {
       this.hdri = hdr; this.hdriEnv = this.pmrem.fromEquirectangular(hdr).texture; this.sky.material.uniforms.hdri.value = hdr;
       try { const meta = await (await fetch(base + 'hdri/german_town_street.json')).json(); TOD.day.sun = meta.sun; } catch (e) { /* keep default sun */ }
     } catch (e) { console.warn('HDRI not loaded', e); }
+    this.hdris = this.hdri ? { day: { tex: this.hdri, env: this.hdriEnv, sky: true } } : {};
+    for (const [name, file, sky] of [['sunset', 'cedar_bridge_sunset', true], ['night', 'hansaplatz', false]]) { // real sunset sky + night street lighting
+      try {
+        const t = await new RGBELoader().loadAsync(base + `hdri/${file}_2k.hdr`); t.mapping = THREE.EquirectangularReflectionMapping;
+        this.hdris[name] = { tex: t, env: this.pmrem.fromEquirectangular(t).texture, sky };
+        if (name === 'sunset') { try { const meta = await (await fetch(base + `hdri/${file}.json`)).json(); TOD.sunset.sun = meta.sun; } catch (e) { /* keep default sun */ } }
+      } catch (e) { console.warn('HDRI not loaded', file, e); }
+    }
     tick();
     try { // photographed asphalt (Poly Haven asphalt_02)
       const load = async (f, srgb) => { const t = await tl.loadAsync(base + 'textures/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -254,13 +265,17 @@ export class World {
       }
     } catch (e) { console.warn('Kenney props not loaded', e); this.prop = null; }
     tick();
+    try { // real roadside models: trees, palms, bushes, rocks, crops, buildings (assets/props/*)
+      const sc = new Scenery(); await sc.load(base + 'props/'); if (sc.ready) this.scenery = sc;
+    } catch (e) { console.warn('Scenery not loaded', e); }
+    tick();
     this.setTimeOfDay(this.todName); // re-apply now that the HDRI exists
     this.clear();
     tick();
   }
 
   clear() { for (const [, c] of this.chunks) this.disposeChunk(c); this.chunks.clear(); }
-  disposeChunk(c) { this.scene.remove(c); c.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !Object.values(this.geo).includes(o.geometry)) o.geometry.dispose(); }); }
+  disposeChunk(c) { this.scene.remove(c); c.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !Object.values(this.geo).includes(o.geometry) && !(this.scenery && this.scenery.owns(o.geometry))) o.geometry.dispose(); }); }
 
   inst(geo, material, mats, colors, cast = true) {
     const m = new THREE.InstancedMesh(geo, material, mats.length);
@@ -302,22 +317,23 @@ export class World {
         g.add(this.inst(this.prop.cone, this.mat.kenney, cones, null)); g.add(this.inst(this.prop.barrier, this.mat.kenney, bars, null));
       }
     }
-    // trees
+    const sc = this.scenery; if (sc) sc.addChunk(g, i, this.q, place, s0, CH);
+    // trees (procedural fallback when the tree models are missing)
     const tm = [], cm = [], cc = [], col = new THREE.Color();
-    for (let k = 0; k < this.q.trees; k++) {
+    for (let k = 0; k < (sc && sc.hasTrees ? 0 : this.q.trees); k++) {
       const s = s0 + rng() * CH, sd = rng() < 0.5 ? -1 : 1, d = sd * (17 + Math.pow(rng(), 2) * 110), h = 5 + rng() * 6, r = 2 + rng() * 2.2;
       tm.push(place(s, d, -0.5, 1, h * 0.55, 1));
       cm.push(place(s, d, -0.5 + h * 0.55 + r * 0.55, r, r * 1.25, r, rng() * 6));
       cc.push(col.setHSL(0.24 + rng() * 0.08, 0.38 + rng() * 0.2, 0.16 + rng() * 0.1).clone());
     }
-    g.add(this.inst(this.geo.trunk, this.mat.trunk, tm, null)); g.add(this.inst(this.geo.crown, this.mat.crown, cm, cc));
+    if (tm.length) { g.add(this.inst(this.geo.trunk, this.mat.trunk, tm, null)); g.add(this.inst(this.geo.crown, this.mat.crown, cm, cc)); }
     // distant city blocks
     const bm = [], bc = [];
-    for (let k = 0; k < this.q.buildings; k++) {
+    for (let k = 0; k < (sc && sc.hasBuildings ? 0 : this.q.buildings); k++) {
       const s = s0 + rng() * CH, sd = rng() < 0.5 ? -1 : 1, d = sd * (120 + rng() * 260), w = 14 + rng() * 18, h = 16 + rng() * 48, dep = 14 + rng() * 16;
       bm.push(place(s, d, -0.5, w, h, dep)); bc.push(col.setHSL(0.08 + rng() * 0.1, 0.1 + rng() * 0.15, 0.55 + rng() * 0.35).clone());
     }
-    g.add(this.inst(this.geo.box, this.mat.building, bm, bc));
+    if (bm.length) g.add(this.inst(this.geo.box, this.mat.building, bm, bc));
 
     // overpass / sign gantry
     const mod = ((i % 11) + 11) % 11;
