@@ -276,6 +276,7 @@ export function buildCar(spec, colorHex) {
 
   const api = {
     root, tilt, wheels, eye, spots, paint, spec, mirrors,
+    wheelRig: { pos: new THREE.Vector3(drvX, eyeY - 0.27, -wheelF), radius: 0.175, tilt: 0.38 }, gearPos: new THREE.Vector3(0, 0.83, -(eyeF + 0.1)),
     setView(isInterior) { interior.visible = isInterior; exterior.visible = !isInterior; },
     setColor(hex) { paint.color.setHex(hex); },
     setHeadlights(on) { headMat.emissiveIntensity = on ? 2.2 : 0.4; spots.forEach((p) => (p.intensity = on ? 90 : 0)); },

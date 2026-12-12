@@ -20,14 +20,13 @@ const SCHEMA = [
   { tab: 'gameplay', key: 'transmission', type: 'select', opts: ['auto', 'manual'] },
   { tab: 'gameplay', key: 'abs', type: 'toggle' },
   { tab: 'gameplay', key: 'tc', type: 'toggle' },
-  { tab: 'gameplay', key: 'assist', type: 'range', min: 0, max: 1, step: 0.05, fmt: (v) => Math.round(v * 100) + '%' },
   { tab: 'gameplay', key: 'steerSens', type: 'range', min: 0.5, max: 2, step: 0.05, fmt: (v) => v.toFixed(2) + '×' },
   { tab: 'gameplay', key: 'traffic', type: 'select', opts: [0, 1, 2, 3], label: (o) => 't' + o },
   { tab: 'gameplay', key: 'units', type: 'select', opts: ['kmh', 'mph'] },
   { tab: 'gameplay', key: 'hud', type: 'toggle' },
   { tab: 'gameplay', key: 'lang', type: 'select', opts: ['en', 'ar'], label: (o) => (o === 'en' ? 'English' : 'العربية'), raw: true },
 ];
-const KEYS = [['W / ↑', 'k_throttle'], ['S / ↓', 'k_brake'], ['A D / ← →', 'k_steer'], ['Space', 'k_hand'], ['C', 'k_cam'], ['Mouse drag', 'k_look'], ['E / Q', 'k_shift'], ['T', 'k_trans'], ['L', 'k_lights'], ['H', 'k_horn'], ['R', 'k_reset'], ['M', 'k_music'], ['Esc / P', 'k_pause'], ['F3', 'k_fps'], ['F11', 'k_full']];
+const KEYS = [['W / ↑', 'k_throttle'], ['S / ↓', 'k_brake'], ['A D / ← →', 'k_steer'], ['Space', 'k_hand'], ['C', 'k_cam'], ['Mouse drag / Z X', 'k_look'], ['E / Q', 'k_shift'], ['T', 'k_trans'], ['L', 'k_lights'], ['H', 'k_horn'], ['R', 'k_reset'], ['M', 'k_music'], ['Esc / P', 'k_pause'], ['F3', 'k_fps'], ['F11', 'k_full']];
 
 export class UI {
   constructor(settings, cb) {
@@ -96,6 +95,7 @@ export class UI {
       g.innerHTML = `<div><b>BMW M5 F90</b><br>“2018 Bmw M5 F90” by Res1n — CC BY 4.0<br><span class="u">sketchfab.com/Res1n</span></div>
         <div><b>Road props</b><br>City Kit (Roads) by Kenney — CC0<br><span class="u">kenney.nl</span></div>
         <div><b>Asphalt &amp; sky</b><br>asphalt_02 and german_town_street by Poly Haven — CC0<br><span class="u">polyhaven.com</span></div>
+        <div><b>Gear selector</b><br>“Gear Selector/Gear shifter/Gear Switch (CVT)” by fikridjojo — CC BY 4.0<br><span class="u">sketchfab.com/DtestING</span></div>
         <div><b>Engine sound</b><br>“Tuned BMW speeding up” by neilraouf — Freesound #474997<br><span class="u">freesound.org/s/474997</span></div>
         <div><b>Engine</b><br>three.js (MIT) · Electron (MIT)</div>
         <div class="muted">BMW, Mercedes-Benz and AMG are trademarks of their respective owners. Non-commercial fan project.</div>`;

@@ -157,7 +157,7 @@ function prepare(scene, length) {
   body.add(steer);
   tpl.add(body);
   const steerAxis = new V(-Math.cos(STEER_TILT), Math.sin(STEER_TILT), 0);
-  tpl.userData = { paintMats, headMats, tailMats, steerAxis, hub };
+  tpl.userData = { paintMats, headMats, tailMats, steerAxis, hub, radius: (steerBox.max.z - steerBox.min.z) / 2 - 0.015 };
   return tpl;
 }
 
@@ -192,6 +192,7 @@ export function buildGlbCar(spec, tpl, colorHex) {
   const headMats = [...ud.headMats], tailMats = [...ud.tailMats];
   const api = {
     root, tilt, wheels, eye, spots, spec, paint: paints[0], isGlb: true,
+    wheelRig: { pos: new V(ud.hub.z, ud.hub.y, -ud.hub.x), radius: ud.radius, tilt: STEER_TILT }, gearPos: new V(-0.03, 0.83, -0.12),
     setView(isInterior) { glassMeshes.forEach((m) => (m.visible = !isInterior)); interiorGroup.visible = isInterior; },
     setColor(hex) { paints.forEach((m) => { m.color.setHex(hex); m.needsUpdate = true; }); },
     setHeadlights(on) { headMats.forEach((m) => emissive(m, on ? 1.6 : 0.25)); spots.forEach((p) => (p.intensity = on ? 90 : 0)); },

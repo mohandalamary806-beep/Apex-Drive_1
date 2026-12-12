@@ -8,7 +8,7 @@ export class Input {
     this.pressed = new Set();
     this.gpPrev = [];
     this.throttle = 0; this.brake = 0; this.steer = 0; this.handbrake = 0;
-    this.look = { yaw: 0, pitch: 0, drag: false };
+    this.look = { yaw: 0, pitch: 0, drag: false, idle: 0, limit: 1.9 };
     this.enabled = true;
     window.addEventListener('keydown', (e) => {
       if (BLOCK.has(e.code)) e.preventDefault();
@@ -21,10 +21,12 @@ export class Input {
     window.addEventListener('pointerup', () => { this.look.drag = false; });
     window.addEventListener('pointermove', (e) => {
       if (!this.look.drag) return;
-      this.look.yaw = clamp(this.look.yaw - e.movementX * 0.004, -1.9, 1.9);
+      this.look.yaw = clamp(this.look.yaw - e.movementX * 0.004, -this.look.limit, this.look.limit);
       this.look.pitch = clamp(this.look.pitch - e.movementY * 0.004, -0.6, 0.6);
     });
   }
+
+  resetLook(limit) { Object.assign(this.look, { yaw: 0, pitch: 0, idle: 0, limit }); }
 
   down(...codes) { return codes.some((c) => this.keys[c]); }
   hit(...codes) { return codes.some((c) => this.pressed.has(c)); }
@@ -71,12 +73,16 @@ export class Input {
     // steering: analog passes straight through, keyboard is rate limited and speed sensitive
     if (analog) this.steer += (steerT - this.steer) * clamp(dt * 20, 0, 1);
     else {
-      const k = sens / (1 + speed / 38);
-      const rate = (steerT !== 0 && Math.sign(steerT) !== Math.sign(this.steer) && this.steer !== 0 ? 6 : steerT !== 0 ? 2.6 : 4.2) * k;
-      this.steer += clamp(steerT - this.steer, -dt * rate, dt * rate);
+      // quick to respond, eased at the end; physics already limits the angle with speed
+      const rate = (steerT * this.steer < 0 ? 14 : steerT ? 8 : 12) * sens;
+      this.steer += (steerT - this.steer) * (1 - Math.exp(-dt * rate));
     }
-    // look returns to centre when released
-    if (!this.look.drag) {
+    // Z / X turn the view; it returns to centre 1.5 s after you let go
+    const turn = this.enabled ? (this.down('KeyZ') ? 1 : 0) - (this.down('KeyX') ? 1 : 0) : 0;
+    const l = this.look;
+    l.yaw = clamp(l.yaw + turn * dt * 2.4, -l.limit, l.limit);
+    l.idle = l.drag || turn ? 0 : l.idle + dt;
+    if (l.idle > 1.5) {
       const f = clamp(dt * 4, 0, 1);
       this.look.yaw -= this.look.yaw * f; this.look.pitch -= this.look.pitch * f;
     }

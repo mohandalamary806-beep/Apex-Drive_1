@@ -3,6 +3,7 @@ import { CARS, carById, carLength } from './cars.js';
 import { Vehicle } from './physics.js';
 import { buildCar } from './carModel.js';
 import { loadGlbCar, buildGlbCar } from './glbCar.js';
+import { loadDriver } from './driver.js';
 import { World, QUALITY, TOD } from './world.js';
 import { Traffic } from './traffic.js';
 import { GameAudio } from './audio.js';
@@ -36,7 +37,7 @@ const traffic = new Traffic(scene);
 const audio = new GameAudio();
 const input = new Input(stage);
 const veh = new Vehicle(carById(settings.car));
-let car = null;
+let car = null, driver = null;
 const glbTemplates = {}; // real glTF cars, keyed by car id
 let state = 'loading'; // loading | menu | playing | paused
 let camMode = 'interior';
@@ -98,12 +99,13 @@ function applyTime() {
 // ---------- car ----------
 function spawnCar() {
   const spec = carById(settings.car);
-  if (car) { scene.remove(car.root); car.dispose(); }
+  if (car) { if (driver) driver.detach(); scene.remove(car.root); car.dispose(); }
   veh.setSpec(spec);
   const colour = spec.colors[settings.color] != null ? spec.colors[settings.color] : spec.colors[0];
   car = glbTemplates[spec.id] ? buildGlbCar(spec, glbTemplates[spec.id], colour) : buildCar(spec, colour);
   car.root.traverse((o) => { if (o.isMesh) o.castShadow = o.castShadow !== false; });
   scene.add(car.root);
+  if (driver) driver.attach(car);
   car.setHeadlights(lights); car.setView(camMode === 'interior' && state === 'playing');
   if (state !== 'playing') parkCar();
   syncCar(0);
@@ -127,7 +129,7 @@ async function startDrive() {
     veh.reset(p.x, p.z, p.psi, 25); applyDrive();
     await world.preload(0);
     traffic.setCount(0, 0); traffic.setCount(TRAFFIC[settings.traffic], 0);
-    state = 'playing'; camMode = 'interior'; rig.setMode('interior'); car.setView(true); audio.setInterior(true); audio.startEngine();
+    state = 'playing'; camMode = 'interior'; input.resetLook(1.9); rig.setMode('interior'); car.setView(true); audio.setInterior(true); audio.startEngine();
     viewShiftT = 0; viewShift = 0; camera.clearViewOffset();
     applyTime(); ui.show('none'); ui.showHud(settings.hud); ui.setCtrlHint(); document.body.classList.add('playing');
     toast('cam_interior');
@@ -143,7 +145,7 @@ function resume() { if (state !== 'paused') return; state = 'playing'; audio.sta
 function toast(key) { ui.toast(ui.t(key)); }
 
 function setCam(mode) {
-  camMode = mode; rig.setMode(mode); car.setView(mode === 'interior'); audio.setInterior(mode === 'interior'); toast('cam_' + mode);
+  camMode = mode; input.resetLook(mode === 'chase' ? Math.PI : 1.9); rig.setMode(mode); car.setView(mode === 'interior'); audio.setInterior(mode === 'interior'); toast('cam_' + mode);
 }
 
 function resetOnRoad() {
@@ -218,6 +220,7 @@ function syncCar(dt) {
   car.root.position.set(veh.x, r.y, veh.z);
   car.root.rotation.set(pitch, -veh.psi, roll, 'YXZ');
   if (dt > 0) car.animate(dt, veh, veh.brk, veh.gear < 0, lights);
+  if (driver) driver.update(dt, veh, camMode === 'interior' && state === 'playing');
 }
 
 function playingFrame(dt) {
@@ -301,6 +304,7 @@ async function boot() {
   audio.setVolumes({ master: settings.master, engine: settings.engine, music: settings.music, sfx: settings.sfx });
   const loadModels = (async () => { // real car models (falls back to the built-in procedural cars if a file is missing)
     for (const c of CARS) if (c.model) { try { glbTemplates[c.id] = await loadGlbCar(new URL('../' + c.model, import.meta.url).href, carLength(c)); } catch (e) { console.warn('model failed', c.id, e); } }
+    try { driver = await loadDriver(new URL('../assets/characters/driver.glb', import.meta.url).href, new URL('../assets/props/gear_selector/scene.gltf', import.meta.url).href); } catch (e) { console.warn('driver failed', e); }
   })();
   await world.preload(0, (f) => ui.setLoading(f * 0.75));
   await loadModels; ui.setLoading(1);

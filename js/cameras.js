@@ -14,7 +14,7 @@ export class CameraRig {
     this._v = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._p = {};
   }
 
-  setMode(m) { this.mode = m; this.shotT = 0; }
+  setMode(m) { this.mode = m; this.shotT = 0; this.snap = true; }
 
   /** veh = physics Vehicle, car = carModel API (root already positioned for this frame). */
   update(dt, veh, car, look, opt) {
@@ -39,16 +39,18 @@ export class CameraRig {
     } else if (this.mode === 'chase') {
       const vel = veh.worldVel({});
       const velYaw = Math.atan2(-vel.x, -vel.z); // three yaw of the velocity direction
-      const tgt = spd > 6 ? theta + angleDiff(velYaw, theta) * 0.35 : theta;
-      this.chaseYaw += angleDiff(tgt, this.chaseYaw) * (1 - Math.exp(-dt * 5)) + 0;
-      const dist = 7.4 + spd * 0.02, h = 2.2 + spd * 0.004;
-      const back = new THREE.Vector3(Math.sin(this.chaseYaw), 0, Math.cos(this.chaseYaw));
-      const want = this._v.copy(pos).addScaledVector(back, dist); want.y = pos.y + h;
-      cam.position.lerp(want, 1 - Math.exp(-dt * 9));
+      const tgt = veh.u > 6 ? theta + angleDiff(velYaw, theta) * 0.35 : theta;
+      if (this.snap) { this.chaseYaw = tgt; this.snap = false; }
+      else this.chaseYaw += angleDiff(tgt, this.chaseYaw) * (1 - Math.exp(-dt * 7));
+      // position is locked to the car (smoothing it made the gap grow with speed)
+      const yaw = this.chaseYaw + look.yaw, dist = 5.8 + spd * 0.004;
+      const back = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      cam.position.copy(pos).addScaledVector(back, dist);
+      cam.position.y = pos.y + Math.max(0.7, 1.9 - look.pitch * 3);
       cam.position.x += Math.sin(this.noise) * shake * 2;
-      const look = new THREE.Vector3().copy(pos).addScaledVector(fwd, 5); look.y = pos.y + 1.1;
-      cam.lookAt(look);
-      tFov = this.baseFov - 8 + clamp(spd * 0.14, 0, 14);
+      const aim = new THREE.Vector3().copy(pos).addScaledVector(back, -4); aim.y = pos.y + 1.0;
+      cam.lookAt(aim);
+      tFov = this.baseFov - 15 + clamp(spd * 0.08, 0, 7);
     } else if (this.mode === 'cinematic') {
       this.shotT -= dt;
       if (this.shotT <= 0) {

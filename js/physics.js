@@ -108,13 +108,9 @@ export class Vehicle {
     const hb = clamp(inp.handbrake, 0, 1);
 
     // ---------- steering ----------
-    const maxSteer = 0.56 / (1 + Math.pow(spd / 16, 2));
-    let target = Math.sign(inp.steer) * Math.pow(Math.abs(inp.steer), 1.15) * maxSteer;
-    if (opt.assist > 0 && spd > 5) target += clamp(v / Math.max(spd, 4), -0.5, 0.5) * 0.9 * opt.assist * (u > 0 ? 1 : 0);
-    const lim = maxSteer * 1.4;
-    target = clamp(target, -lim, lim);
-    const rate = 2.2 * dt;
-    this.steer += clamp(target - this.steer, -rate, rate);
+    // wheel angle shrinks with speed so the car never asks for more than ~1.1 g
+    const maxSteer = Math.min(0.5, Math.atan((11 * L) / Math.max(u * u, 1)));
+    this.steer += (inp.steer * maxSteer - this.steer) * (1 - Math.exp(-dt * 20));
     const del = this.steer;
 
     // ---------- engine & gearbox ----------
@@ -214,7 +210,7 @@ export class Vehicle {
       const hbF = !front ? (hb * m * GRAV * 0.9) / 2 : 0;
       let locked = false;
       let brake = Fb + hbF;
-      if (hbF > 0 && brake > usable * 0.8) { locked = true; brake = FmL * 0.8; }
+      if (hbF > 0 && brake > usable) brake = usable * 0.92; // handbrake never locks the rears
       else if (brake > usable) {
         if (opt.abs) { brake = usable * 0.92; this.absActive = true; } else { locked = true; brake = FmL * 0.82; }
       }
@@ -249,10 +245,12 @@ export class Vehicle {
     const axB = Fx / m, ayB = Fy / m;
     this.ax += (axB - this.ax) * clamp(dt * 10, 0, 1);
     this.ay += (ayB - this.ay) * clamp(dt * 10, 0, 1);
-    const du = axB + v * r;
-    const dv = ayB - u * r;
-    const dr = Mz / this.Iz - r * 0.15 * (1 + spd * 0.01);
-    this.u += du * dt; this.v += dv * dt; this.r += dr * dt;
+    this.u += axB * dt;
+    // anti-drift: the car goes exactly where the front wheels point (no rear slip)
+    const rWant = (this.u * Math.tan(del)) / L, k = 1 - Math.exp(-dt * 14);
+    this.r += (rWant - this.r) * k;
+    this.v += (rWant * this.b - this.v) * k;
+    this.ay = this.u * this.r;
     if (spd < 0.25 && thr < 0.02 && Math.abs(this.v) < 0.6) { this.u *= 0.93; this.v *= 0.9; this.r *= 0.85; }
     this.psi += this.r * dt;
     const c = Math.cos(this.psi), sn = Math.sin(this.psi);
