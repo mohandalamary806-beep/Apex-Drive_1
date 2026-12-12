@@ -56,15 +56,6 @@ function groundTexture() {
   for (let i = 0; i < 5000; i++) { const r = Math.random(); x.fillStyle = r < 0.5 ? `rgba(40,70,28,${Math.random() * 0.4})` : `rgba(130,125,80,${Math.random() * 0.25})`; x.fillRect(Math.random() * 256, Math.random() * 256, 3, 3); }
   const t = tex(c); t.anisotropy = 4; return t;
 }
-function facadeTextures() {
-  const a = cv(128, 256), x = a.getContext('2d'), b = cv(128, 256), y = b.getContext('2d');
-  x.fillStyle = '#b9bdc2'; x.fillRect(0, 0, 128, 256); y.fillStyle = '#000'; y.fillRect(0, 0, 128, 256);
-  for (let r = 0; r < 16; r++) for (let k = 0; k < 6; k++) {
-    x.fillStyle = '#39475a'; x.fillRect(8 + k * 20, 6 + r * 15.5, 13, 9);
-    if (Math.random() < 0.35) { y.fillStyle = Math.random() < 0.6 ? '#ffd58a' : '#bcd4ff'; y.fillRect(8 + k * 20, 6 + r * 15.5, 13, 9); }
-  }
-  return [tex(a), tex(b)];
-}
 function signTexture(lines) {
   const c = cv(512, 192), x = c.getContext('2d');
   x.fillStyle = '#0a5aa8'; x.fillRect(0, 0, 512, 192); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(8, 8, 496, 176);
@@ -155,18 +146,12 @@ export class World {
       barrier: new THREE.MeshStandardMaterial({ color: 0xa9a69e, roughness: 0.95, envMapIntensity: 0.5 }),
       metal: new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.5, metalness: 0.6 }),
       concrete: new THREE.MeshStandardMaterial({ color: 0x9d9b95, roughness: 0.95, envMapIntensity: 0.5 }),
-      trunk: new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }),
-      crown: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }),
       lamp: new THREE.MeshBasicMaterial({ color: 0xcfd2d6 }),
     };
-    const [fa, fe] = facadeTextures();
-    this.mat.building = new THREE.MeshStandardMaterial({ map: fa, roughness: 0.8, emissiveMap: fe, emissive: 0xffffff, emissiveIntensity: 0 });
     this.signs = [signTexture([['القاهرة Cairo', '120'], ['الإسكندرية Alexandria', '195']]), signTexture([['العلمين El Alamein', '60'], ['مطروح Marsa Matruh', '290']])];
 
     // geometry shared by instanced props
     this.geo = {
-      crown: new THREE.IcosahedronGeometry(1, 1), trunk: new THREE.CylinderGeometry(0.16, 0.28, 1, 6).translate(0, 0.5, 0),
-      box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
       pole: new THREE.CylinderGeometry(0.07, 0.11, 9.2, 8).translate(0, 4.6, 0),
       arm: new THREE.BoxGeometry(5.6, 0.12, 0.12).translate(0, 9.1, 0),
       head: new THREE.BoxGeometry(0.9, 0.1, 0.35),
@@ -202,9 +187,7 @@ export class World {
     if (this.scene.fog) this.scene.fog.color.setHex(t.fog);
     this.scene.background = new THREE.Color(t.fog);
     this.renderer.toneMappingExposure = t.exposure;
-    this.mat.building.emissiveIntensity = t.night * 1.4;
     this.mat.lamp.color.setHex(t.night > 0.5 ? 0xffe0a0 : t.night > 0 ? 0xffd9a0 : 0xcfd2d6).multiplyScalar(t.night > 0 ? 2.5 : 1);
-    this.mat.crown.color.setScalar(t.night > 0.5 ? 0.35 : 1);
     const real = (this.hdris && this.hdris[name]) || (name === 'day' && this.hdri ? { tex: this.hdri, env: this.hdriEnv, sky: true } : null); // photographed sky + lighting per preset (night keeps the starry sky, takes only its lighting)
     u.useHdri.value = real && real.sky ? 1 : 0;
     if (real) u.hdri.value = real.tex;
@@ -218,7 +201,7 @@ export class World {
     }
   }
 
-  /** Loads the real assets (HDRI sky, PBR asphalt, Kenney road props). Missing files simply fall back to procedural art. */
+  /** Loads the real assets (HDRI sky, PBR asphalt, Kenney road props, roadside models). Missing HDRI / asphalt / props fall back to procedural art; the roadside models are required. */
   async loadAssets(progress) {
     const base = new URL('../assets/', import.meta.url).href, tl = new THREE.TextureLoader(), steps = 5;
     let done = 0; const tick = () => progress && progress(++done / steps);
@@ -265,9 +248,11 @@ export class World {
       }
     } catch (e) { console.warn('Kenney props not loaded', e); this.prop = null; }
     tick();
-    try { // real roadside models: trees, palms, bushes, rocks, crops, buildings (assets/props/*)
-      const sc = new Scenery(); await sc.load(base + 'props/'); if (sc.ready) this.scenery = sc;
-    } catch (e) { console.warn('Scenery not loaded', e); }
+    { // real roadside models: trees, palms, bushes, rocks, crops, buildings (assets/props/*)
+      const sc = new Scenery(); await sc.load(base + 'props/');
+      if (!sc.ready || !sc.hasTrees || !sc.hasBuildings) throw new Error('Roadside models missing: check assets/props/stylized_nature, quaternius_nature and downtown_city');
+      this.scenery = sc;
+    }
     tick();
     this.setTimeOfDay(this.todName); // re-apply now that the HDRI exists
     this.clear();
@@ -317,23 +302,7 @@ export class World {
         g.add(this.inst(this.prop.cone, this.mat.kenney, cones, null)); g.add(this.inst(this.prop.barrier, this.mat.kenney, bars, null));
       }
     }
-    const sc = this.scenery; if (sc) sc.addChunk(g, i, this.q, place, s0, CH);
-    // trees (procedural fallback when the tree models are missing)
-    const tm = [], cm = [], cc = [], col = new THREE.Color();
-    for (let k = 0; k < (sc && sc.hasTrees ? 0 : this.q.trees); k++) {
-      const s = s0 + rng() * CH, sd = rng() < 0.5 ? -1 : 1, d = sd * (17 + Math.pow(rng(), 2) * 110), h = 5 + rng() * 6, r = 2 + rng() * 2.2;
-      tm.push(place(s, d, -0.5, 1, h * 0.55, 1));
-      cm.push(place(s, d, -0.5 + h * 0.55 + r * 0.55, r, r * 1.25, r, rng() * 6));
-      cc.push(col.setHSL(0.24 + rng() * 0.08, 0.38 + rng() * 0.2, 0.16 + rng() * 0.1).clone());
-    }
-    if (tm.length) { g.add(this.inst(this.geo.trunk, this.mat.trunk, tm, null)); g.add(this.inst(this.geo.crown, this.mat.crown, cm, cc)); }
-    // distant city blocks
-    const bm = [], bc = [];
-    for (let k = 0; k < (sc && sc.hasBuildings ? 0 : this.q.buildings); k++) {
-      const s = s0 + rng() * CH, sd = rng() < 0.5 ? -1 : 1, d = sd * (120 + rng() * 260), w = 14 + rng() * 18, h = 16 + rng() * 48, dep = 14 + rng() * 16;
-      bm.push(place(s, d, -0.5, w, h, dep)); bc.push(col.setHSL(0.08 + rng() * 0.1, 0.1 + rng() * 0.15, 0.55 + rng() * 0.35).clone());
-    }
-    if (bm.length) g.add(this.inst(this.geo.box, this.mat.building, bm, bc));
+    this.scenery.addChunk(g, i, this.q, place, s0, CH); // trees, palms, bushes, rocks, crops, buildings (real models)
 
     // overpass / sign gantry
     const mod = ((i % 11) + 11) % 11;

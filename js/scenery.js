@@ -34,8 +34,8 @@ const SETS = {
 // What each zone grows. tree = share of each tree set, treeK = tree density factor, bush / tuft / rock = densities,
 // crop = 1 if corn / wheat fields appear, bld = average number of buildings per 160 m chunk.
 const ZONES = {
-  green: { tree: { broadleaf: 0.6, pines: 0.24, twisted: 0.1, dead: 0.06 }, treeK: 1.0, bush: 8, tuft: 1.0, rock: 0.15, crop: 0, bld: 0.3 },
-  palm: { tree: { palms: 0.75, broadleaf: 0.2, twisted: 0.05 }, treeK: 0.8, bush: 5, tuft: 0.8, rock: 0.1, crop: 1, bld: 0.25 },
+  green: { tree: { broadleaf: 0.6, pines: 0.24, twisted: 0.1, dead: 0.06 }, treeK: 1.0, bush: 8, tuft: 1.0, rock: 0.15, crop: 0, bld: 0.7 },
+  palm: { tree: { palms: 0.75, broadleaf: 0.2, twisted: 0.05 }, treeK: 0.8, bush: 5, tuft: 0.8, rock: 0.1, crop: 1, bld: 0.6 },
   town: { tree: { palms: 0.4, broadleaf: 0.5, pines: 0.1 }, treeK: 0.45, bush: 6, tuft: 0.6, rock: 0, crop: 0, bld: 2.6 },
   wild: { tree: { pines: 0.55, dead: 0.25, broadleaf: 0.1, twisted: 0.1 }, treeK: 1.1, bush: 3, tuft: 0.7, rock: 1.2, crop: 0, bld: 0 },
 };
@@ -155,8 +155,8 @@ export class Scenery {
       for (let a = 0; a < len && cnt < 320; a += sp) for (let b = 0; b < wid && cnt < 320; b += sp, cnt++) if (this.lib[name]) put(name, sc0 + a + R(-0.4, 0.4), sd * (d0 + b + R(-0.4, 0.4)), cs * R(0.9, 1.1), { tint: R(0.85, 1.05) });
     }
     // buildings (town skyline), front faces the road
-    if (this.hasBuildings && z.bld > 0) {
-      const n = Math.floor(z.bld) + (rng() < z.bld % 1 ? 1 : 0), slot = CH / Math.max(1, n);
+    if (this.hasBuildings && z.bld > 0) {  // q.buildings scales with graphics quality (high = 6)
+      const bq = z.bld * q.buildings / 6, n = Math.floor(bq) + (rng() < bq % 1 ? 1 : 0), slot = CH / Math.max(1, n);
       for (let k = 0; k < n; k++) {
         const sd = side(), sc = scale('buildings'), name = pick('buildings');
         put(name, s0 + slot * (k + 0.2 + rng() * 0.6), sd * R(95, 215), sc, { sy: R(1, 1.35), yaw: -sd * Math.PI / 2 + R(-0.1, 0.1), tint: R(0.88, 1.05) });
