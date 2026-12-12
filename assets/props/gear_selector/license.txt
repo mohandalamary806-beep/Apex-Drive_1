@@ -1,0 +1,11 @@
+Model Information:
+* title:	Gear Selector/Gear shifter/Gear Switch (CVT)
+* source:	https://sketchfab.com/3d-models/gear-selectorgear-shiftergear-switch-cvt-5c078ceab6984dcc882d66db3011ec5e
+* author:	fikridjojo (https://sketchfab.com/DtestING)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Gear Selector/Gear shifter/Gear Switch (CVT)" (https://sketchfab.com/3d-models/gear-selectorgear-shiftergear-switch-cvt-5c078ceab6984dcc882d66db3011ec5e) by fikridjojo (https://sketchfab.com/DtestING) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
