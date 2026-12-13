@@ -1,4 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
+import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
+import { mergeGeometries } from '../vendor/addons/BufferGeometryUtils.js';
 import * as Road from './road.js';
 
 const PALETTE = [0x1b1d22, 0xd7d9dc, 0x8b9096, 0x2c4a7a, 0x7a1d22, 0x33363b, 0xb5b8bd, 0x3e5a45, 0xcfa23a];
@@ -24,46 +26,71 @@ function merge(list) {
   return g;
 }
 
-const KINDS = {
-  sedan: { len: 4.6, wid: 1.82, mass: 1500, circles: [-1.3, 0, 1.3] },
-  suv: { len: 4.9, wid: 1.95, mass: 2100, circles: [-1.4, 0, 1.4] },
-  bus: { len: 12, wid: 2.5, mass: 12000, circles: [-4.6, -2.3, 0, 2.3, 4.6] },
-  truck: { len: 13, wid: 2.5, mass: 18000, circles: [-5, -2.5, 0, 2.5, 5] },
-};
+const BUS = { len: 12, wid: 2.5, mass: 12000, circles: [-4.6, -2.3, 0, 2.3, 4.6] };
 
-function build(kind, color) {
-  const K = KINDS[kind], L = K.len, W = K.wid, parts = [], lights = [];
-  const glass = 0x10151b;
-  if (kind === 'sedan') {
-    parts.push(box(W, 0.62, L, 0, 0.6, 0, color), box(1.52, 0.5, 2.3, 0, 1.14, 0.2, glass), box(1.5, 0.06, 2.0, 0, 1.41, 0.2, color));
-    for (const x of [-0.86, 0.86]) for (const z of [-1.45, 1.45]) parts.push(wheel(0.33, x, 0.33, z));
-  } else if (kind === 'suv') {
-    parts.push(box(W, 0.78, L, 0, 0.78, 0, color), box(1.8, 0.62, 3.1, 0, 1.45, 0.45, glass), box(1.78, 0.06, 3.0, 0, 1.78, 0.45, color));
-    for (const x of [-0.92, 0.92]) for (const z of [-1.55, 1.55]) parts.push(wheel(0.4, x, 0.4, z));
-  } else if (kind === 'bus') {
-    parts.push(box(W, 2.5, L, 0, 1.75, 0, 0xe6e8e4), box(W + 0.02, 0.95, L - 1.4, 0, 2.35, 0, glass), box(W + 0.03, 0.3, L + 0.02, 0, 1.3, 0, 0x2e9c3f), box(W - 0.2, 0.1, L - 0.4, 0, 3.05, 0, 0xcfd2cd));
-    for (const x of [-1.1, 1.1]) for (const z of [-4, 3.3, 4.7]) parts.push(wheel(0.5, x, 0.5, z));
-  } else {
-    parts.push(box(2.4, 2.5, 2.5, 0, 1.6, -5.2, color), box(2.2, 1.0, 0.1, 0, 2.2, -6.5, glass), box(W, 3.0, 9.6, 0, 2.5, 1.6, 0xdadcdf), box(W - 0.3, 0.3, 10.5, 0, 0.55, 1.3, 0x2a2c30));
-    for (const x of [-1.05, 1.05]) for (const z of [-5.2, 3.6, 5.0]) parts.push(wheel(0.5, x, 0.5, z));
-  }
-  const fz = -L / 2 - 0.01, rz = L / 2 + 0.01, y = kind === 'bus' || kind === 'truck' ? 0.9 : 0.62;
-  for (const x of [-W * 0.36, W * 0.36]) { lights.push(box(0.4, 0.13, 0.05, x, y, fz, 0xffffff), box(0.4, 0.13, 0.05, x, y + (kind === 'sedan' ? 0.1 : 0.2), rz, 0xff1d1d)); }
+// Kenney Car Kit models (assets/props/traffic_cars). The kit's cars face +Z, the game drives toward -Z, so they are turned around when loaded.
+const MODELS = {
+  sedan: { files: ['sedan', 'sedan-sports', 'hatchback-sports', 'taxi'], mass: 1500 },
+  suv: { files: ['suv', 'suv-luxury', 'van'], mass: 2100 },
+  truck: { files: ['delivery', 'truck'], mass: 4500 },
+};
+const CAR_SCALE = 1.8; // kit units -> metres (the kit's sedan is 2.55 long -> 4.6 m)
+const TINTS = [0xffffff, 0xffffff, 0xe6e6ea, 0xffd9d0, 0xd9e6ff, 0xd8f0d8, 0xfff2c4, 0xcfcfd6]; // mild tints: the kit paints the body colour into its texture
+
+function buildBus(color) { // no bus in the Car Kit -> the city bus (green stripe) stays procedural
+  const L = BUS.len, W = BUS.wid, parts = [], lights = [], glass = 0x10151b;
+  parts.push(box(W, 2.5, L, 0, 1.75, 0, 0xe6e8e4), box(W + 0.02, 0.95, L - 1.4, 0, 2.35, 0, glass), box(W + 0.03, 0.3, L + 0.02, 0, 1.3, 0, 0x2e9c3f), box(W - 0.2, 0.1, L - 0.4, 0, 3.05, 0, 0xcfd2cd));
+  for (const x of [-1.1, 1.1]) for (const z of [-4, 3.3, 4.7]) parts.push(wheel(0.5, x, 0.5, z));
+  for (const x of [-W * 0.36, W * 0.36]) lights.push(box(0.4, 0.13, 0.05, x, 0.9, -L / 2 - 0.01, 0xffffff), box(0.4, 0.13, 0.05, x, 1.1, L / 2 + 0.01, 0xff1d1d));
   return { body: merge(parts), lights: merge(lights) };
+}
+
+/** Head / tail light boxes for a Car Kit model of length L, width W, height H (front = -Z). */
+function carLights(L, W, H) {
+  const y = H * 0.36, out = [];
+  for (const x of [-W * 0.36, W * 0.36]) out.push(box(0.4, 0.13, 0.05, x, y, -L / 2 - 0.01, 0xffffff), box(0.4, 0.13, 0.05, x, y + 0.08, L / 2 + 0.01, 0xff1d1d));
+  return merge(out);
 }
 
 export class Traffic {
   constructor(scene) {
-    this.scene = scene; this.cars = []; this.cache = new Map(); this.count = 0; this.view = 1000;
+    this.scene = scene; this.cars = []; this.cache = new Map(); this.count = 0; this.view = 1000; this.tpl = { sedan: [], suv: [], truck: [] }; this.carMats = new Map();
     this.bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 });
     this.lightMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.tmp = {};
   }
 
-  geo(kind, ci) {
+  geo(kind, ci) { // procedural geometry (bus only)
     const k = kind + ci;
-    if (!this.cache.has(k)) this.cache.set(k, build(kind, PALETTE[ci]));
+    if (!this.cache.has(k)) this.cache.set(k, buildBus(PALETTE[ci]));
     return this.cache.get(k);
+  }
+
+  /** Loads the Car Kit models. A missing file only removes that model from the traffic mix. */
+  async load(baseUrl) {
+    const loader = new GLTFLoader();
+    for (const [kind, def] of Object.entries(MODELS)) for (const name of def.files) {
+      try {
+        const gltf = await loader.loadAsync(baseUrl + name + '.glb'); gltf.scene.updateMatrixWorld(true);
+        const parts = []; let mat = null;
+        gltf.scene.traverse((o) => {
+          if (!o.isMesh) return;
+          mat = mat || o.material;
+          const g = o.geometry.toNonIndexed(); for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(a)) g.deleteAttribute(a);
+          g.applyMatrix4(o.matrixWorld); parts.push(g);
+        });
+        const geo = mergeGeometries(parts, false); geo.rotateY(Math.PI); geo.scale(CAR_SCALE, CAR_SCALE, CAR_SCALE); geo.computeBoundingBox();
+        const bb = geo.boundingBox; geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.computeBoundingBox();
+        const L = bb.max.z - bb.min.z, W = bb.max.x - bb.min.x, H = bb.max.y - bb.min.y;
+        this.tpl[kind].push({ name, geo, mat, lights: carLights(L, W, H), K: { len: L, wid: W, mass: def.mass, circles: [-0.28 * L, 0, 0.28 * L] } });
+      } catch (e) { console.warn('traffic model not loaded:', name, e); }
+    }
+  }
+
+  carMaterial(t, ci) { // one material per model + tint, shared by every car using them
+    const k = t.name + ci;
+    if (!this.carMats.has(k)) { const m = t.mat.clone(); m.color.setHex(TINTS[ci % TINTS.length]); m.roughness = 0.45; m.metalness = 0.25; this.carMats.set(k, m); }
+    return this.carMats.get(k);
   }
 
   setNight(n) { this.lightMat.color.setScalar(n > 0 ? 2.6 : 0.85); }
@@ -75,11 +102,18 @@ export class Traffic {
   }
 
   makeCar() {
-    const r = Math.random(), kind = r < 0.55 ? 'sedan' : r < 0.8 ? 'suv' : r < 0.88 ? 'bus' : 'truck';
-    const ci = Math.floor(Math.random() * PALETTE.length), g = this.geo(kind, ci);
-    const obj = new THREE.Group(), body = new THREE.Mesh(g.body, this.bodyMat), li = new THREE.Mesh(g.lights, this.lightMat);
+    const r = Math.random();
+    let kind = r < 0.55 ? 'sedan' : r < 0.8 ? 'suv' : r < 0.88 ? 'bus' : 'truck';
+    if (kind !== 'bus' && !this.tpl[kind].length) kind = 'bus'; // model files missing -> only buses
+    const obj = new THREE.Group(); let body, li, K = BUS;
+    if (kind === 'bus') {
+      const g = this.geo('bus', 0);
+      body = new THREE.Mesh(g.body, this.bodyMat); li = new THREE.Mesh(g.lights, this.lightMat);
+    } else {
+      const list = this.tpl[kind], t = list[Math.floor(Math.random() * list.length)]; K = t.K;
+      body = new THREE.Mesh(t.geo, this.carMaterial(t, Math.floor(Math.random() * TINTS.length))); li = new THREE.Mesh(t.lights, this.lightMat);
+    }
     body.castShadow = kind !== 'sedan'; obj.add(body, li); this.scene.add(obj);
-    const K = KINDS[kind];
     return { kind, K, obj, s: 0, d: 0, speed: 20, want: 20, dir: 1, lane: 0, latV: 0, x: 0, z: 0, psi: 0, blocked: 0 };
   }
 

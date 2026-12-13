@@ -3,7 +3,7 @@ import * as Road from './road.js';
 import { RGBELoader } from '../vendor/addons/RGBELoader.js';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/addons/BufferGeometryUtils.js';
-import { Scenery } from './scenery.js';
+import { Scenery, SIDEWALK, isTownChunk } from './scenery.js';
 
 export const QUALITY = {
   low: { pr: 1, shadows: false, shadowMap: 1024, view: 700, trees: 22, buildings: 3 },
@@ -55,6 +55,13 @@ function groundTexture() {
   x.fillStyle = '#566f38'; x.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 5000; i++) { const r = Math.random(); x.fillStyle = r < 0.5 ? `rgba(40,70,28,${Math.random() * 0.4})` : `rgba(130,125,80,${Math.random() * 0.25})`; x.fillRect(Math.random() * 256, Math.random() * 256, 3, 3); }
   const t = tex(c); t.anisotropy = 4; return t;
+}
+function paveTexture() { // 2 x 2 m concrete paving slabs for the city sidewalks
+  const c = cv(256, 256), x = c.getContext('2d');
+  x.fillStyle = '#b9b4a9'; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2500; i++) { const g = 150 + Math.random() * 60; x.fillStyle = `rgba(${g},${g - 4},${g - 12},${Math.random() * 0.35})`; x.fillRect(Math.random() * 256, Math.random() * 256, 3, 3); }
+  x.strokeStyle = 'rgba(70,68,62,0.55)'; x.lineWidth = 3; for (const p of [0, 128]) { x.beginPath(); x.moveTo(p, 0); x.lineTo(p, 256); x.moveTo(0, p); x.lineTo(256, p); x.stroke(); }
+  const t = tex(c); t.anisotropy = 8; return t;
 }
 function signTexture(lines) {
   const c = cv(512, 192), x = c.getContext('2d');
@@ -147,6 +154,8 @@ export class World {
       metal: new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.5, metalness: 0.6 }),
       concrete: new THREE.MeshStandardMaterial({ color: 0x9d9b95, roughness: 0.95, envMapIntensity: 0.5 }),
       lamp: new THREE.MeshBasicMaterial({ color: 0xcfd2d6 }),
+      pave: new THREE.MeshStandardMaterial({ map: paveTexture(), roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.5 }),
+      townGround: new THREE.MeshStandardMaterial({ color: 0x84827b, roughness: 1, envMapIntensity: 0.5 }),
     };
     this.signs = [signTexture([['القاهرة Cairo', '120'], ['الإسكندرية Alexandria', '195']]), signTexture([['العلمين El Alamein', '60'], ['مطروح Marsa Matruh', '290']])];
 
@@ -248,9 +257,9 @@ export class World {
       }
     } catch (e) { console.warn('Kenney props not loaded', e); this.prop = null; }
     tick();
-    { // real roadside models: trees, palms, bushes, rocks, crops, buildings (assets/props/*)
+    { // real roadside models: trees, palms, bushes, rocks, crops, shops, houses (assets/props/*)
       const sc = new Scenery(); await sc.load(base + 'props/');
-      if (!sc.ready || !sc.hasTrees || !sc.hasBuildings) throw new Error('Roadside models missing: check assets/props/stylized_nature, quaternius_nature and downtown_city');
+      if (!sc.ready || !sc.hasTrees || !sc.hasBuildings) throw new Error('Roadside models missing: check assets/props/stylized_nature, quaternius_nature and city');
       this.scenery = sc;
     }
     tick();
@@ -276,9 +285,20 @@ export class World {
     add(strip(s0, s1, 10, [-RH, 0, RH], [0, 0, 0], this.photoRoad ? (d, s) => [d / T, s / T] : (d, s) => [d / T, s / T]), this.mat.road, false);
     const mk = add(strip(s0, s1, 10, [-RH, 0, RH], [0.012, 0.012, 0.012], (d, s) => [(d + RH) / (2 * RH), s / 12]), this.mat.markings, false); mk.renderOrder = 1;
     const gu = (d, s) => [d / 9, s / 9];
-    add(strip(s0, s1, 20, [-400, -18, -RH], [-0.5, -0.5, 0], gu), this.mat.ground, false);
-    add(strip(s0, s1, 20, [RH, 18, 400], [0, -0.5, -0.5], gu), this.mat.ground, false);
-    for (const dc of [0, RH + 0.35, -(RH + 0.35)]) add(sweep(JERSEY, dc, s0, s1, 10), this.mat.barrier, true);
+    const town = isTownChunk(i), SW = SIDEWALK;
+    if (town) { // city street: kerb + paved sidewalk + paved ground behind it instead of grass and the outer jersey barriers
+      for (const sd of [-1, 1]) {
+        const o = (a, b) => (sd > 0 ? [sd * a, sd * b] : [sd * b, sd * a]), pu = (d, s) => [d / 2, s / 2];
+        add(strip(s0, s1, 10, o(SW.in, SW.out), [SW.h, SW.h], pu), this.mat.pave, false);       // sidewalk top
+        add(strip(s0, s1, 10, [sd * SW.in, sd * SW.in], [0, SW.h], pu), this.mat.pave, false);   // kerb face
+        add(strip(s0, s1, 20, o(SW.out, 400), [SW.h, SW.h], gu), this.mat.townGround, false);   // ground behind the shops
+      }
+      add(sweep(JERSEY, 0, s0, s1, 10), this.mat.barrier, true);
+    } else {
+      add(strip(s0, s1, 20, [-400, -18, -RH], [-0.5, -0.5, 0], gu), this.mat.ground, false);
+      add(strip(s0, s1, 20, [RH, 18, 400], [0, -0.5, -0.5], gu), this.mat.ground, false);
+      for (const dc of [0, RH + 0.35, -(RH + 0.35)]) add(sweep(JERSEY, dc, s0, s1, 10), this.mat.barrier, true);
+    }
 
     const o3 = new THREE.Object3D(), p = {};
     const place = (s, d, y, sx, sy, sz, rotExtra = 0) => { Road.roadPoint(s, d, p); o3.position.set(p.x, p.y + y, p.z); o3.rotation.set(0, -p.psi + rotExtra, 0); o3.scale.set(sx, sy, sz); o3.updateMatrix(); return o3.matrix.clone(); };
@@ -289,12 +309,14 @@ export class World {
     else { g.add(this.inst(this.geo.pole, this.mat.metal, lampM, null)); g.add(this.inst(this.geo.arm, this.mat.metal, lampM, null, false)); }
     const heads = []; for (let k = 0; k < 4; k++) for (const sd of [-1, 1]) heads.push(this.prop ? place(s0 + 20 + k * 40, sd * 1.95, 7.12, 0.7, 1, 1) : place(s0 + 20 + k * 40, sd * 2.6, 9.0, 1, 1, 1));
     g.add(this.inst(this.geo.head, this.mat.lamp, heads, null, false));
-    if (this.prop) { // roadside furniture from the Kenney kit
+    if (this.prop && !town) { // roadside furniture from the Kenney kit (the city street has its own shops instead)
       const poleM = [];
       for (let k = 0; k < 2; k++) for (const sd of [-1, 1]) poleM.push(place(s0 + 25 + k * 80 + (sd > 0 ? 40 : 0), sd * (24 + rng() * 3), -0.5, 1, 1, 1));
       g.add(this.inst(this.prop.pole, this.mat.kenney, poleM, null));
       const mod3 = ((i % 3) + 3) % 3;
       if (mod3 === 1) g.add(this.inst(this.prop.sign, this.mat.kenney, [place(s0 + 60 + rng() * 40, RH + 5.2, -0.3, 1, 1, 1)], null));
+    }
+    if (this.prop) {
       if (((i % 9) + 9) % 9 === 4) { // little roadworks zone on the right shoulder
         const cones = [], bars = [];
         for (let k = 0; k < 12; k++) cones.push(place(s0 + 30 + k * 4, 11.6, 0, 1, 1, 1));
@@ -302,7 +324,7 @@ export class World {
         g.add(this.inst(this.prop.cone, this.mat.kenney, cones, null)); g.add(this.inst(this.prop.barrier, this.mat.kenney, bars, null));
       }
     }
-    this.scenery.addChunk(g, i, this.q, place, s0, CH); // trees, palms, bushes, rocks, crops, buildings (real models)
+    this.scenery.addChunk(g, i, this.q, place, s0, CH); // city street (shops, signs, petrol station, street trees) or trees / palms / crops / houses (real models)
 
     // overpass / sign gantry
     const mod = ((i % 11) + 11) % 11;

@@ -70,7 +70,25 @@ Add a car by appending an entry to `js/cars.js` (mass, gearing, torque, `shape` 
 The old synthesised engine has been removed. `engine_bank.wav/.json` holds 7 seamless loops cut from the recording (4 under throttle at ~3.3k / 5.1k / 5.6k / 6.2k rpm, 3 coasting at ~2.7k–3.4k rpm), pitch-flattened so each one has a constant engine pitch. Every frame `mixEngine()` picks the two loops nearest to the current RPM, resamples them (`playbackRate`) so the pitch matches the RPM, crossfades them, and blends loaded ↔ coasting with the throttle. The recording has no idle, so below ~1.9k rpm the pitch is compressed and the lowest loops play at about half speed. `sound.rec` in `js/cars.js` is a per-car pitch multiplier. If the files in `assets/audio/` are missing the engine is silent (an error is logged to the console).
 
 ## Roadside scenery (`js/scenery.js`, `assets/props/`)
-Real models (Quaternius, CC0) are instanced along the highway. The road is split into ~800 m zones: **green** (broadleaf / pine / twisted trees, bushes, grass, flowers), **palm** (palm trees + corn / wheat fields), **town** (buildings with lit windows at night) and **wild** (pines, dead trees, rocks). Models live in `assets/props/stylized_nature`, `quaternius_nature`, `downtown_city` (one GLB per group, licence next to each). The day / sunset / night presets use their own HDRI (`assets/hdri/`). If a GLB is missing the world falls back to its old procedural trees / blocks.
+Real models (all CC0) are instanced along the highway. The road is split into ~800 m zones: **town** (the default; a real city street), **green** (broadleaf / pine / twisted trees, bushes, grass, flowers + countryside houses), **palm** (palm trees, corn / wheat fields + houses) and **wild** (pines, dead trees, rocks). The game always starts in a town zone.
+
+A **town** chunk is built like the reference picture: kerb + paved sidewalk (`world.js`), a continuous row of Kenney shops / apartment blocks right behind it (tinted beige / peach / pink so they read as warm painted walls), shop signs (CAFE, MARKET, PHARMACY ... in English + Arabic, glowing at night), parasols, planters, street palms and trees, bus shelters, one petrol station per town block (red FUEL canopy + pylon sign) and a second row of taller towers further back (medium quality and up).
+
+Folder layout (a licence file sits next to each kit):
+- `assets/props/city/commercial` shops, apartment blocks, skyscrapers, parasols (Kenney City Kit Commercial)
+- `assets/props/city/suburban` houses + planter for the green / palm zones (Kenney City Kit Suburban)
+- `assets/props/traffic_cars` sedan, sports, taxi, SUV, van, delivery, pickup for the AI traffic (Kenney Car Kit); the bus stays procedural
+- `assets/props/stylized_nature`, `quaternius_nature` trees, palms, bushes, rocks, crops (Quaternius)
+- `assets/props/kenney` street lamps, poles, cones (Kenney City Kit Roads)
+Tuning: `SETS` (which models + scale), `ZONES`, `WALLS` (wall tints) and `SIGNS` (shop sign texts) at the top of `js/scenery.js`; `zoneOf()` decides how often a town appears; `SIDEWALK` is the sidewalk width / height. If a GLB is missing only that model is left out (the world never crashes); traffic falls back to buses only.
+
+## Mirrors (`js/mirrors.js`)
+The two side mirrors and the rear-view mirror are live: each one is a small render of what is behind the car, drawn from a virtual camera placed behind the glass with a frustum fitted to the mirror (so no pixels are wasted and the reflection is correct from every camera: cockpit, chase, cinematic). The M5's own flat grey mirror glass was removed and replaced by the live glass at the same position and angle.
+**Settings > Graphics > Mirror quality** (Off / Low / Medium / High / Ultra) sets the texture size (256 / 512 / 1024 / 1536 px on the long side), how often the mirrors refresh (every 3rd / 2nd / every frame), how far they see and anti-aliasing. *Off* shows a plain chrome glass. Mirrors that are off screen (or far away in the chase camera) are skipped. Each car lists its mirrors in `car.mirrorRig` (`glbCar.js`, `carModel.js`).
+
+## Driver (`js/driver.js`)
+- Hands grip the steering wheel rim and turn with it through its whole range (about 345 degrees each way). Like a real driver they shuffle hand over hand: a hand that has been dragged too far round lets go and re-grips further back (`HANDS`).
+- The feet are placed on the pedals / footrest with two-bone leg IK, so the legs no longer poke out under the car (`FOOT`, `car.floorY`).
 
 ## Notes
 - BMW, Mercedes-Benz and AMG names/logos are trademarks of their respective owners; this is a non-commercial fan project. The M3, E 63 S and GT R are procedural and original; the M5 uses a third-party model, see `assets/CREDITS` for its author and licence (CC BY-NC-SA 4.0: non-commercial use only).

@@ -193,12 +193,13 @@ export function buildCar(spec, colorHex) {
     for (const sd of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.06), black); P(st, sd * 0.45, s.tailY + 0.1, fR + 0.5); tilt.add(st); }
   } else { const lp = new THREE.Mesh(new THREE.BoxGeometry(W * 0.7, 0.035, 0.12), black); P(lp, 0, s.tailY + 0.025, fR + 0.12); tilt.add(lp); }
 
-  // mirrors
-  const mirrors = [];
+  // mirrors (the glass itself is a live reflection, see mirrors.js)
+  const mirrors = [], mirrorRig = [];
   for (const sd of [-1, 1]) {
     const mg = new THREE.Group();
-    const mh = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.07, 0.15), paint); const mm = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.06, 0.01), mat({ color: 0x59656f, roughness: 0.05, metalness: 1 }));
-    mm.position.z = 0.076; mg.add(mh, mm); P(mg, sd * (W / 2 + 0.03), s.hoodY + 0.06, s.wf - 0.28); mg.rotation.y = sd * -0.12; tilt.add(mg); mirrors.push(mg);
+    const mh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.085, 0.16), paint);
+    mg.add(mh); P(mg, sd * (W / 2 + 0.03), s.hoodY + 0.06, s.wf - 0.28); mg.rotation.y = sd * -0.12; tilt.add(mg); mirrors.push(mg);
+    mirrorRig.push({ pos: new THREE.Vector3(sd * (W / 2 + 0.03), s.hoodY + 0.06, -(s.wf - 0.28) + 0.083), w: 0.09, h: 0.065, side: sd, interiorOnly: false }); // live mirror glass (mirrors.js) on the back of the housing
   }
 
   // ---- wheels ----
@@ -273,11 +274,12 @@ export function buildCar(spec, colorHex) {
   const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.02), black); P(stalk, 0, s.roofY - 0.08, s.rf - 0.06); interior.add(stalk);
 
   const eye = new THREE.Vector3(drvX, eyeY, -eyeF);
+  mirrorRig.push({ pos: new THREE.Vector3(0, s.roofY - 0.12, -(s.rf - 0.1) + 0.02), w: 0.22, h: 0.055, side: 0, interiorOnly: true }); // rear-view mirror glass
 
   const api = {
-    root, tilt, wheels, eye, spots, paint, spec, mirrors,
+    root, tilt, wheels, eye, spots, paint, spec, mirrors, mirrorRig, isInterior: true, floorY: 0.37,
     wheelRig: { pos: new THREE.Vector3(drvX, eyeY - 0.27, -wheelF), radius: 0.175, tilt: 0.38 }, gearPos: new THREE.Vector3(0, 0.83, -(eyeF + 0.1)),
-    setView(isInterior) { interior.visible = isInterior; exterior.visible = !isInterior; },
+    setView(isInterior) { api.isInterior = isInterior; interior.visible = isInterior; exterior.visible = !isInterior; },
     setColor(hex) { paint.color.setHex(hex); },
     setHeadlights(on) { headMat.emissiveIntensity = on ? 2.2 : 0.4; spots.forEach((p) => (p.intensity = on ? 90 : 0)); },
     updateScreens(d, full) { scr.draw(d); if (full) scr.drawScreen(d); },

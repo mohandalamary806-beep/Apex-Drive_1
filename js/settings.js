@@ -1,7 +1,7 @@
 const KEY = 'apex-drive-settings-v1';
 
 export const DEFAULTS = {
-  lang: 'en', quality: 'high', resScale: 1, fov: 75, timeOfDay: 'day', fpsLimit: 0, cameraShake: 0.6, showFps: false, fullscreen: true,
+  lang: 'en', quality: 'high', mirrorQuality: 'high', resScale: 1, fov: 75, timeOfDay: 'day', fpsLimit: 0, cameraShake: 0.6, showFps: false, fullscreen: true,
   master: 0.8, engine: 0.8, music: 0.35, sfx: 0.8,
   transmission: 'auto', abs: true, tc: true, assist: 0.5, steerSens: 1, traffic: 2, units: 'kmh', hud: true,
   car: 'm5', color: 0,
@@ -18,7 +18,7 @@ export const I18N = {
     start: 'Start driving', garage: 'Garage', settings: 'Settings', controls: 'Controls', quit: 'Quit game', back: 'Back', resume: 'Resume', restart: 'Restart run', mainMenu: 'Main menu', drive: 'Drive',
     paused: 'Paused', loading: 'Building the road…', hintMenu: '↑ ↓ to move · Enter to select · F11 fullscreen',
     graphics: 'Graphics', audio: 'Audio', gameplay: 'Gameplay',
-    quality: 'Graphics quality', resScale: 'Resolution scale', fov: 'Field of view', timeOfDay: 'Time of day', fpsLimit: 'FPS limit', cameraShake: 'Camera shake', showFps: 'Show FPS', fullscreen: 'Fullscreen',
+    quality: 'Graphics quality', mirrorQuality: 'Mirror quality', resScale: 'Resolution scale', fov: 'Field of view', timeOfDay: 'Time of day', fpsLimit: 'FPS limit', cameraShake: 'Camera shake', showFps: 'Show FPS', fullscreen: 'Fullscreen',
     master: 'Master volume', engine: 'Engine volume', music: 'Radio volume', sfx: 'Effects volume',
     transmission: 'Transmission', abs: 'ABS', tc: 'Traction control', assist: 'Counter-steer assist', steerSens: 'Steering sensitivity', traffic: 'Traffic density', units: 'Speed units', hud: 'Show HUD', lang: 'Language',
     low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', day: 'Day', sunset: 'Sunset', night: 'Night', auto: 'Automatic', manual: 'Manual', kmh: 'km/h', mph: 'mph', unlimited: 'Unlimited',
@@ -34,7 +34,7 @@ export const I18N = {
     start: 'ابدأ القيادة', garage: 'الجراج', settings: 'الإعدادات', controls: 'التحكم', quit: 'خروج من اللعبة', back: 'رجوع', resume: 'كمّل', restart: 'ابدأ من جديد', mainMenu: 'القائمة الرئيسية', drive: 'سوق',
     paused: 'إيقاف مؤقت', loading: 'بنجهّز الطريق…', hintMenu: '↑ ↓ للتنقل · Enter للاختيار · F11 شاشة كاملة',
     graphics: 'الجرافيك', audio: 'الصوت', gameplay: 'اللعب',
-    quality: 'جودة الجرافيك', resScale: 'دقة الصورة', fov: 'زاوية الرؤية', timeOfDay: 'وقت اليوم', fpsLimit: 'حد الإطارات', cameraShake: 'اهتزاز الكاميرا', showFps: 'عرض الإطارات', fullscreen: 'شاشة كاملة',
+    quality: 'جودة الجرافيك', mirrorQuality: 'جودة المرايات', resScale: 'دقة الصورة', fov: 'زاوية الرؤية', timeOfDay: 'وقت اليوم', fpsLimit: 'حد الإطارات', cameraShake: 'اهتزاز الكاميرا', showFps: 'عرض الإطارات', fullscreen: 'شاشة كاملة',
     master: 'مستوى الصوت العام', engine: 'صوت الموتور', music: 'صوت الراديو', sfx: 'المؤثرات',
     transmission: 'ناقل الحركة', abs: 'نظام ABS', tc: 'التحكم في الثبات (TC)', assist: 'مساعدة الاستقامة', steerSens: 'حساسية الدركسيون', traffic: 'كثافة الزحمة', units: 'وحدة السرعة', hud: 'عرض العدادات', lang: 'اللغة',
     low: 'منخفضة', medium: 'متوسطة', high: 'عالية', ultra: 'خرافية', day: 'نهار', sunset: 'غروب', night: 'ليل', auto: 'أوتوماتيك', manual: 'مانيوال', kmh: 'كم/س', mph: 'ميل/س', unlimited: 'بدون حد',

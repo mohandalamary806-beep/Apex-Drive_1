@@ -6,6 +6,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 const SCHEMA = [
   { tab: 'graphics', key: 'quality', type: 'select', opts: ['low', 'medium', 'high', 'ultra'] },
+  { tab: 'graphics', key: 'mirrorQuality', type: 'select', opts: ['off', 'low', 'medium', 'high', 'ultra'] },
   { tab: 'graphics', key: 'resScale', type: 'range', min: 0.5, max: 1.5, step: 0.05, fmt: (v) => Math.round(v * 100) + '%' },
   { tab: 'graphics', key: 'fov', type: 'range', min: 55, max: 110, step: 1, fmt: (v) => v + '°' },
   { tab: 'graphics', key: 'timeOfDay', type: 'select', opts: ['day', 'sunset', 'night'] },

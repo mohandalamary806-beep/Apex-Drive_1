@@ -21,6 +21,15 @@ const MODEL = {
 };
 const STEER_TILT = 18 * Math.PI / 180;  // steering column angle
 const ENDS = 1.9;                       // |x| beyond this is a head/tail light or light cover
+// Mirror glass in the *file* frame (nose +Z, driver +X): centre, normal (the model's own glass angle) and size in metres.
+// The model's two side-mirror glass pieces (nodes Object_62 / Object_21, flat grey) are removed and replaced by live mirror planes
+// (mirrors.js); the rear-view mirror has no glass of its own, so its plane is placed against the back of its housing.
+const MIRROR_GLASS_NODES = ['Object_62', 'Object_21'];
+const MIRRORS = [
+  { c: [0.956, 1.029, 0.537], n: [-0.327, 0.05, -0.944], w: 0.17, h: 0.112, side: -1 },   // driver (left) mirror
+  { c: [-0.956, 1.029, 0.537], n: [0.327, 0.05, -0.944], w: 0.17, h: 0.112, side: 1 },    // passenger (right) mirror
+  { c: [0, 1.225, 0.343], w: 0.22, h: 0.06, side: 0, interiorOnly: true },                // rear-view mirror (aimed automatically)
+];
 
 function ensureIndexed(g) {
   if (g.index) return g;
@@ -99,6 +108,7 @@ function prepare(scene, length) {
   };
   new Set(parts.map((q) => q.mat)).forEach(tune);
 
+  const mirrors = MIRRORS.map((m) => ({ pos: new V(...m.c).applyMatrix4(turn).applyMatrix4(norm), normal: m.n ? new V(...m.n).transformDirection(turn) : null, w: m.w * k, h: m.h * k, side: m.side, interiorOnly: !!m.interiorOnly }));
   const tpl = new THREE.Group(); tpl.name = 'm5';
   const body = new THREE.Group(); body.name = 'body';
   const steerParts = [], spinParts = [[], [], [], []], calParts = [[], [], [], []];
@@ -109,6 +119,7 @@ function prepare(scene, length) {
     const mname = mat.name || '';
     const mk = (geo, material, parent, list) => { const o = new THREE.Mesh(geo, material); o.name = name; o.castShadow = !MODEL.glassMat.test(mname); if (list) list.push(o); if (parent) parent.add(o); return o; };
     if (name === MODEL.steerNode) { mk(g, mat, null, steerParts); continue; }
+    if (MIRROR_GLASS_NODES.includes(name)) continue; // replaced by a live mirror
     if (MODEL.paintMat.test(mname)) paintMats.add(mat);
 
     if (MODEL.spinMat.test(mname)) { // each wheel part sits on exactly one corner
@@ -157,7 +168,7 @@ function prepare(scene, length) {
   body.add(steer);
   tpl.add(body);
   const steerAxis = new V(-Math.cos(STEER_TILT), Math.sin(STEER_TILT), 0);
-  tpl.userData = { paintMats, headMats, tailMats, steerAxis, hub, radius: (steerBox.max.z - steerBox.min.z) / 2 - 0.015 };
+  tpl.userData = { paintMats, headMats, tailMats, steerAxis, hub, mirrors, radius: (steerBox.max.z - steerBox.min.z) / 2 - 0.015 };
   return tpl;
 }
 
@@ -190,10 +201,12 @@ export function buildGlbCar(spec, tpl, colorHex) {
   const cluster = new THREE.Mesh(new THREE.PlaneGeometry(0.385, 0.128), new THREE.MeshBasicMaterial({ map: scr.cluster, toneMapped: false }));
   cluster.position.set(-0.39, 0.955, -0.455); cluster.rotation.x = -0.34; interiorGroup.add(cluster);
   const headMats = [...ud.headMats], tailMats = [...ud.tailMats];
+  model.updateMatrix(); // the model is turned 90 deg inside `tilt`: bring the mirror positions into the tilt frame
+  const mirrorRig = ud.mirrors.map((m) => ({ ...m, pos: m.pos.clone().applyMatrix4(model.matrix), normal: m.normal ? m.normal.clone().transformDirection(model.matrix) : null }));
   const api = {
-    root, tilt, wheels, eye, spots, spec, paint: paints[0], isGlb: true,
+    root, tilt, wheels, eye, spots, spec, paint: paints[0], isGlb: true, mirrorRig, isInterior: true, floorY: 0.27,
     wheelRig: { pos: new V(ud.hub.z, ud.hub.y, -ud.hub.x), radius: ud.radius, tilt: STEER_TILT }, gearPos: new V(-0.03, 0.83, -0.12),
-    setView(isInterior) { glassMeshes.forEach((m) => (m.visible = !isInterior)); interiorGroup.visible = isInterior; },
+    setView(isInterior) { api.isInterior = isInterior; glassMeshes.forEach((m) => (m.visible = !isInterior)); interiorGroup.visible = isInterior; },
     setColor(hex) { paints.forEach((m) => { m.color.setHex(hex); m.needsUpdate = true; }); },
     setHeadlights(on) { headMats.forEach((m) => emissive(m, on ? 1.6 : 0.25)); spots.forEach((p) => (p.intensity = on ? 90 : 0)); },
     updateScreens(d, full) { scr.draw(d); },

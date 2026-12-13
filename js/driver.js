@@ -1,5 +1,8 @@
-// Seated driver: Mixamo pose from assets/characters/driver.glb, arms solved every frame
-// so the hands follow the steering wheel and the right hand reaches for the gear lever.
+// Seated driver: Mixamo pose from assets/characters/driver.glb. Every frame:
+//  - the hands grip the steering wheel rim and turn with it through its whole range (about 345 deg each way). Like a real
+//    driver they shuffle hand over hand: when a hand has been dragged too far round it lets go and re-grips further back;
+//  - the right hand leaves the wheel for the gear lever when the gear changes;
+//  - the feet are placed on the pedals / footrest (two-bone leg IK) so the legs stay inside the car.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 
@@ -25,6 +28,11 @@ function reach([upper, fore, hand], target, pole) { // two-bone IK
   aim(fore, wp(hand).sub(e2), s.addScaledVector(dir, d).sub(e2));
 }
 
+// hand-over-hand steering: a hand follows the rim until it is `lim` rad away from where it started, then re-grips `step` rad back
+const HANDS = [{ base: Math.PI - 0.25, lim: 1.25, step: 2.0 }, { base: 0.25, lim: 1.05, step: 1.7 }]; // left, right (angles on the wheel, 0 = 3 o'clock, counter-clockwise)
+const REGRIP = 0.16;         // seconds a hand needs to let go and take the rim again
+const FOOT = [{ x: -0.17, dz: -0.12, drop: 0.45 }, { x: 0.1, dz: -0.3, drop: 0.5 }]; // left footrest, right pedal: offset from the wheel hub, drop = height under the hub
+
 const GEAR_SCALE = 0.06, KNOB_H = 0.137; // selector size and knob height above its base (metres)
 
 export async function loadDriver(url, gearUrl) {
@@ -39,7 +47,8 @@ export async function loadDriver(url, gearUrl) {
   });
   const head = find('Head'), neck = find('Neck'), hips = find('Hips');
   const arms = ['Left', 'Right'].map((s) => [find(s + 'Arm'), find(s + 'ForeArm'), find(s + 'Hand')]);
-  const rest = arms.flat().map((b) => b.quaternion.clone());
+  const legs = ['Left', 'Right'].map((s) => [find(s + 'UpLeg'), find(s + 'Leg'), find(s + 'Foot')]);
+  const rest = [...arms.flat(), ...legs.flat()].map((b) => b.quaternion.clone());
 
   // normalise size (hips to head = 0.6 m) and face the road (-Z)
   const body = new THREE.Group(); body.add(model);
@@ -65,9 +74,10 @@ export async function loadDriver(url, gearUrl) {
   const root = new THREE.Group(); root.add(body, lever);
 
   let car = null, gear = null, t = 9, dir = 0;
+  const hand = HANDS.map(() => ({ off: 0, t: 9, last: null, from: new V() })); // per-hand shuffle state
   return {
     attach(c) {
-      car = c; gear = null; t = 9;
+      car = c; gear = null; t = 9; hand.forEach((h) => { h.off = 0; h.t = 9; h.last = null; });
       car.tilt.add(root);
       body.position.copy(car.eye).add(new V(0, -0.07, 0.07)).sub(headAt);
       lever.position.copy(car.gearPos); lever.position.y -= KNOB_H;
@@ -80,17 +90,35 @@ export async function loadDriver(url, gearUrl) {
       const w = THREE.MathUtils.smoothstep(Math.min(t, 0.9 - t) / 0.25, 0, 1); // right hand: wheel <-> lever
       stick.rotation.z = -dir * 0.3 * Math.sin(clamp((t - 0.25) / 0.4, 0, 1) * Math.PI);
       neck.scale.setScalar(hideHead ? 0.001 : 1); // keeps the head out of the cockpit camera
-      arms.flat().forEach((b, i) => b.quaternion.copy(rest[i]));
+      [...arms.flat(), ...legs.flat()].forEach((b, i) => b.quaternion.copy(rest[i]));
       car.tilt.updateWorldMatrix(true, true);
 
       const { pos, radius, tilt } = car.wheelRig;
-      const turn = clamp(-veh.steer * 11, -1.6, 1.6), up = new V(0, Math.cos(tilt), -Math.sin(tilt));
-      const grip = (a) => car.tilt.localToWorld(pos.clone().add(new V(Math.cos(a + turn) * radius, 0, 0.05)).addScaledVector(up, Math.sin(a + turn) * radius));
+      const theta = -veh.steer * 11; // the wheel's real angle: the same value that turns the wheel mesh
+      const up = new V(0, Math.cos(tilt), -Math.sin(tilt)), toDriver = new V(0, Math.sin(tilt), Math.cos(tilt));
       const q = car.tilt.getWorldQuaternion(new Q());
-      reach(arms[0], grip(Math.PI - 0.25), new V(-0.6, -1, 0.2).applyQuaternion(q));
-      const right = grip(0.25);
+      const rim = (a) => car.tilt.localToWorld(pos.clone().add(new V(Math.cos(a) * radius, 0, 0.05)).addScaledVector(up, Math.sin(a) * radius));
+      const grip = HANDS.map((H, i) => {
+        const h = hand[i];
+        if (theta - h.off > H.lim) { h.off += H.step; h.t = 0; h.from.copy(h.last || rim(H.base)); } // dragged too far round: let go, re-grip further back
+        else if (theta - h.off < -H.lim) { h.off -= H.step; h.t = 0; h.from.copy(h.last || rim(H.base)); }
+        const target = rim(H.base + theta - h.off);
+        if (dt > 0) h.t += dt;
+        if (h.t < REGRIP) { const k = THREE.MathUtils.smoothstep(h.t / REGRIP, 0, 1); target.lerp(h.from, 1 - k).addScaledVector(car.tilt.localToWorld(toDriver.clone()).sub(car.tilt.localToWorld(new V())), Math.sin(Math.PI * k) * 0.06); }
+        h.last = target.clone();
+        return target;
+      });
+      reach(arms[0], grip[0], new V(-0.6, -1, 0.2).applyQuaternion(q));
+      const right = grip[1];
       if (w > 0) right.lerp(car.tilt.worldToLocal(wp(knob)).add(new V(0, 0.04, 0.05)).applyMatrix4(car.tilt.matrixWorld), w);
       reach(arms[1], right, new V(0.6, -1, 0.2).applyQuaternion(q));
+
+      // legs: feet on the pedals (never below the cabin floor), knees pointing up and a little outwards
+      const floor = car.floorY != null ? car.floorY : 0.28;
+      FOOT.forEach((F, i) => {
+        const target = car.tilt.localToWorld(new V(pos.x + F.x, Math.max(floor + 0.07, pos.y - F.drop), pos.z + F.dz));
+        reach(legs[i], target, new V((i ? 1 : -1) * 0.25, 1, 0).applyQuaternion(q));
+      });
     },
   };
 }
