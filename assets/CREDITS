@@ -6,7 +6,9 @@
 | `props/kenney/*` — City Kit (Roads) | [Kenney](https://www.kenney.nl) | CC0 |
 | `props/stylized_nature/*` — Stylized Nature MegaKit (Standard): trees, bushes, grass, flowers, rocks (converted to GLB, textures resized, TwistedTree leaves re-coloured green) | [Quaternius](https://quaternius.com) | CC0 |
 | `props/quaternius_nature/*` — Ultimate Nature Pack: palm trees, corn, wheat (converted from OBJ to GLB) | [Quaternius](https://quaternius.com) | CC0 |
-| `props/downtown_city/*` — Downtown City MegaKit (Standard): Building_Large_2, Building_Medium_2_001, Building_Small_1 (simplified, glass / interior floors removed) | [Quaternius](https://quaternius.com) | CC0 |
+| `props/city/commercial/*` — City Kit (Commercial): shops, apartment blocks, towers, parasols (the 14 shop blocks, 5 skyscrapers, 2 parasols used) | [Kenney](https://www.kenney.nl) | CC0 |
+| `props/city/suburban/*` — City Kit (Suburban): countryside houses and planter | [Kenney](https://www.kenney.nl) | CC0 |
+| `props/traffic_cars/*` — Car Kit: sedan, sedan-sports, hatchback-sports, taxi, suv, suv-luxury, van, delivery, truck (AI traffic) | [Kenney](https://www.kenney.nl) | CC0 |
 | `hdri/cedar_bridge_sunset_2k.hdr`, `hdri/hansaplatz_2k.hdr` — cedar_bridge_sunset (sunset preset) and hansaplatz (night lighting), converted from the 2K EXR | [Poly Haven](https://polyhaven.com) | CC0 |
 | `textures/asphalt_*` — asphalt_02 (resized to 2K) | [Poly Haven](https://polyhaven.com) | CC0 |
 | `hdri/german_town_street_2k.hdr` — german_town_street (converted from the 4K EXR) | [Poly Haven](https://polyhaven.com) | CC0 |
