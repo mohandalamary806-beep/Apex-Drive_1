@@ -64,19 +64,25 @@ const ui = new UI(settings, {
   restart: () => startDrive(),
   mainMenu: () => toMenu(),
   quit: () => (native ? native.quit() : window.close()),
-  carChanged: () => { spawnCar(); saveSettings(settings); },
+  carChanged: () => {
+    const spec = carById(settings.car);
+    if (car && car.spec && car.spec.id === spec.id) car.setColor(spec.colors[settings.color] != null ? spec.colors[settings.color] : spec.colors[0]); // same model: just repaint (no rebuild, no flicker)
+    else spawnCar();
+    saveSettings(settings);
+  },
   setting: (k, v) => applySetting(k, v),
 });
 
 function applySetting(k, v) {
   saveSettings(settings);
   switch (k) {
-    case 'quality': world.setQuality(QUALITY[v]); fit(); break;
+    case 'quality': world.setQuality(QUALITY[v]); traffic.view = QUALITY[v].view; fit(); break;
     case 'resScale': fit(); break;
     case 'mirrorQuality': mirrors.setQuality(v); break;
     case 'fov': rig.baseFov = v; break;
     case 'timeOfDay': applyTime(); break;
     case 'fullscreen': setFullscreen(v); break;
+    case 'hud': ui.showHud(v && (state === 'playing' || state === 'paused')); break; // used to apply only on the next start
     case 'master': case 'engine': case 'music': case 'sfx': audio.setVolumes({ [k]: v }); break;
     case 'transmission': case 'abs': case 'tc': case 'assist': applyDrive(); break;
     case 'traffic': traffic.setCount(state === 'playing' ? TRAFFIC[v] : Math.min(TRAFFIC[v], 6), veh.road ? veh.road.s : 0); break;
@@ -126,7 +132,13 @@ async function fade(fn) {
   const shade = $('#shade'); shade.className = 'solid'; await new Promise((r) => setTimeout(r, 320)); await fn();
 }
 
+let starting = false;
 async function startDrive() {
+  if (starting) return; // a double click on Start / Restart would run the whole sequence twice
+  starting = true;
+  try { await startDriveInner(); } catch (e) { console.error('Could not start the run:', e); toMenu(); } finally { starting = false; }
+}
+async function startDriveInner() {
   audio.init();
   await fade(async () => {
     const p = Road.roadPoint(0, Road.laneCenter(1));
@@ -142,7 +154,7 @@ async function startDrive() {
 function toMenu() {
   state = 'menu'; document.body.classList.remove('playing'); ui.showHud(false); audio.stopEngine();
   parkCar(); traffic.setCount(Math.min(TRAFFIC[settings.traffic], 6), 0); enterMenuCamera();
-  ui.show('main'); lights = TOD[settings.timeOfDay].dark; car.setHeadlights(lights);
+  ui.show('main'); lights = (TOD[settings.timeOfDay] || TOD.day).dark; car.setHeadlights(lights);
 }
 function pause() { if (state !== 'playing') return; state = 'paused'; audio.stopEngine(); ui.show('pause'); document.body.classList.remove('playing'); }
 function resume() { if (state !== 'paused') return; state = 'playing'; audio.startEngine(); ui.show('none'); document.body.classList.add('playing'); }
@@ -304,7 +316,7 @@ function frame(now) {
 // ---------- boot ----------
 async function boot() {
   fit(); ui.applyLang();
-  world.setQuality(QUALITY[settings.quality]);
+  world.setQuality(QUALITY[settings.quality]); traffic.view = QUALITY[settings.quality].view;
   applyTime();
   audio.setVolumes({ master: settings.master, engine: settings.engine, music: settings.music, sfx: settings.sfx });
   const loadModels = (async () => { // real car models (falls back to the built-in procedural cars if a file is missing)
@@ -320,7 +332,10 @@ async function boot() {
   for (let i = 0; i < 4; i++) { rig.update(0.016, veh, car, { yaw: 0, pitch: 0 }, { shake: 0, orbitRadius: 7.6 }); }
   ui.setLoading(1);
   setTimeout(() => { ui.show('main'); enterMenuCamera(); }, 250);
-  if (settings.fullscreen && !native) { /* browsers need a user gesture; Electron starts fullscreen itself */ }
+  if (native) { // Electron: F11 / Esc-less toggles must update the setting, and a saved "windowed" preference must be honoured at start-up
+    if (native.onFullscreen) native.onFullscreen((on) => { settings.fullscreen = !!on; saveSettings(settings); if (ui.current === 'settings') ui.buildSettings(); });
+    native.setFullscreen(settings.fullscreen);
+  }
   const unlock = () => { audio.init(); window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
   window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
   if (native) audio.init();

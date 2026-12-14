@@ -103,6 +103,7 @@ export function makeScreens(spec) {
   }
   return {
     cluster: ct, screen: st,
+    dispose() { ct.dispose(); st.dispose(); },
     draw(d) {
       const x = cx; x.fillStyle = '#05070b'; x.fillRect(0, 0, 768, 256);
       const g = x.createRadialGradient(384, 128, 20, 384, 128, 330); g.addColorStop(0, '#0e131c'); g.addColorStop(1, '#030406'); x.fillStyle = g; x.fillRect(0, 0, 768, 256);
@@ -289,7 +290,10 @@ export function buildCar(spec, colorHex) {
       tailMat.emissiveIntensity = brake > 0.05 ? 3.2 : tl ? 1.4 : 0.5;
       revMat.emissiveIntensity = reverse ? 2.5 : 0;
     },
-    dispose() { root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); },
+    dispose() { // geometry AND materials / canvas textures (badge, carbon, cluster, screen): only geometry was freed before
+      root.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); m.dispose(); } });
+      scr.dispose();
+    },
   };
   api.setView(true);
   return api;

@@ -269,7 +269,17 @@ export class World {
   }
 
   clear() { for (const [, c] of this.chunks) this.disposeChunk(c); this.chunks.clear(); }
-  disposeChunk(c) { this.scene.remove(c); c.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !Object.values(this.geo).includes(o.geometry) && !(this.scenery && this.scenery.owns(o.geometry))) o.geometry.dispose(); }); }
+  disposeChunk(c) {
+    this.scene.remove(c);
+    // geometry that every chunk shares (lamp / pole / cone / barrier props from the Kenney kit were missing here, so they were freed
+    // and re-uploaded to the GPU each time a chunk streamed out) must survive
+    const shared = new Set([...Object.values(this.geo), ...Object.values(this.prop || {})]);
+    c.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
+      if (o.geometry && !shared.has(o.geometry) && !(this.scenery && this.scenery.owns(o.geometry))) o.geometry.dispose();
+      if (o.userData && o.userData.ownMaterial && o.material) o.material.dispose(); // per-chunk material (sign gantry panel) used to leak
+    });
+  }
 
   inst(geo, material, mats, colors, cast = true) {
     const m = new THREE.InstancedMesh(geo, material, mats.length);
@@ -336,7 +346,7 @@ export class World {
       const sm = s0 + CH / 2;
       for (const sd of [-1, 1]) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 7, 10), this.mat.metal); Road.roadPoint(sm, sd * (RH + 1.4), p); pl.position.set(p.x, p.y + 3.5, p.z); pl.castShadow = true; g.add(pl); }
       const beam = new THREE.Mesh(new THREE.BoxGeometry(2 * (RH + 1.4), 0.5, 0.5), this.mat.metal); Road.roadPoint(sm, 0, p); beam.position.set(p.x, p.y + 6.9, p.z); beam.rotation.y = -p.psi; g.add(beam);
-      const panel = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.4), new THREE.MeshStandardMaterial({ map: this.signs[(i / 11) % 2 < 1 ? 0 : 1], roughness: 0.5, emissive: 0x112233, emissiveMap: null }));
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.4), new THREE.MeshStandardMaterial({ map: this.signs[Math.floor(i / 11) % 2 === 0 ? 0 : 1], roughness: 0.5, emissive: 0x112233, emissiveMap: null })); panel.userData.ownMaterial = true;
       Road.roadPoint(sm, Road.laneCenter(1), p); panel.position.set(p.x, p.y + 5.2, p.z + 0.3); panel.rotation.y = -p.psi; g.add(panel);
     }
     return g;

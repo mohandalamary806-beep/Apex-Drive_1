@@ -216,7 +216,7 @@ export function buildGlbCar(spec, tpl, colorHex) {
       const k = brake > 0.05 ? 3.2 : tl ? 1.2 : 0.2;
       tailMats.forEach((m) => emissive(m, k, 0xff2a1a));
     },
-    dispose() { paints.forEach((m) => m.dispose()); },
+    dispose() { paints.forEach((m) => m.dispose()); cluster.geometry.dispose(); cluster.material.dispose(); scr.dispose(); }, // the instrument-cluster canvas texture leaked on every rebuild
   };
   api.setView(true); api.setColor(colorHex);
   return api;

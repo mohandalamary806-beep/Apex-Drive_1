@@ -10,7 +10,7 @@ export class CameraRig {
   constructor(camera) {
     this.camera = camera; this.mode = 'interior'; this.baseFov = 75;
     this.chaseYaw = 0; this.orbit = 0; this.shot = 0; this.shotT = 0; this.shotPos = new THREE.Vector3();
-    this.noise = 0; this.fov = 75;
+    this.noise = 0; this.fov = 75; this.shotDur = 4;
     this._v = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._p = {};
   }
 
@@ -54,14 +54,14 @@ export class CameraRig {
     } else if (this.mode === 'cinematic') {
       this.shotT -= dt;
       if (this.shotT <= 0) {
-        this.shot = (this.shot + 1 + Math.floor(Math.random() * 2)) % 5; this.shotT = 4 + Math.random() * 3;
+        this.shot = (this.shot + 1 + Math.floor(Math.random() * 2)) % 5; this.shotT = this.shotDur = 4 + Math.random() * 3;
         if (this.shot === 2) { // roadside camera ahead of the car
           const s = veh.road ? veh.road.s : -veh.z; Road.roadPoint(s + 50 + Math.random() * 25, Road.ROAD_HALF + 2.5 + Math.random() * 2, this._p);
           this.shotPos.set(this._p.x, this._p.y + 1.1 + Math.random() * 1.2, this._p.z);
         }
         this.shotSide = Math.random() < 0.5 ? -1 : 1;
       }
-      const t = 4 - this.shotT;
+      const t = this.shotDur - this.shotT; // seconds since the shot started (it was `4 - shotT`, which is negative for the first seconds)
       const target = this._v.copy(pos); target.y += 0.8;
       const aim = new THREE.Vector3().copy(target);
       switch (this.shot) {

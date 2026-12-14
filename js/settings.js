@@ -1,3 +1,5 @@
+import { CARS } from './cars.js';
+
 const KEY = 'apex-drive-settings-v1';
 
 export const DEFAULTS = {
@@ -7,8 +9,27 @@ export const DEFAULTS = {
   car: 'm5', color: 0,
 };
 
+// Allowed values. A stale / hand-edited / corrupted save used to crash the game at start-up (e.g. an unknown quality
+// preset made QUALITY[...] undefined) and, because it is persisted, it crashed again on every launch.
+const ENUMS = { lang: ['en', 'ar'], quality: ['low', 'medium', 'high', 'ultra'], mirrorQuality: ['off', 'low', 'medium', 'high', 'ultra'], timeOfDay: ['day', 'sunset', 'night'], fpsLimit: [0, 30, 60, 120], transmission: ['auto', 'manual'], traffic: [0, 1, 2, 3], units: ['kmh', 'mph'] };
+const RANGES = { resScale: [0.5, 1.5], fov: [55, 110], cameraShake: [0, 1], master: [0, 1], engine: [0, 1], music: [0, 1], sfx: [0, 1], assist: [0, 1], steerSens: [0.5, 2], color: [0, 5] };
+const BOOLS = ['showFps', 'fullscreen', 'abs', 'tc', 'hud'];
+export function sanitizeSettings(raw) {
+  const s = { ...DEFAULTS };
+  if (!raw || typeof raw !== 'object') return s;
+  for (const k of Object.keys(DEFAULTS)) {
+    if (!(k in raw)) continue;
+    const v = raw[k];
+    if (ENUMS[k]) { if (ENUMS[k].includes(v)) s[k] = v; }
+    else if (RANGES[k]) { const n = typeof v === 'number' ? v : NaN; if (Number.isFinite(n)) s[k] = Math.min(RANGES[k][1], Math.max(RANGES[k][0], n)); }
+    else if (BOOLS.includes(k)) { if (typeof v === 'boolean') s[k] = v; }
+    else if (k === 'car') { if (CARS.some((c) => c.id === v)) s[k] = v; }
+  }
+  return s;
+}
+
 export function loadSettings() {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { return { ...DEFAULTS }; }
+  try { return sanitizeSettings(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return { ...DEFAULTS }; }
 }
 export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage may be unavailable */ } }
 

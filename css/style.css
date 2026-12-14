@@ -125,6 +125,16 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 #ctrlhint { position: absolute; bottom: 24px; inset-inline-end: 24px; font-size: 13px; color: rgba(255,255,255,.45); letter-spacing: .04em; }
 
 @media (max-width: 900px) { .garage-info { width: 90vw; top: 12vh; } .cta { bottom: 100px; } input[type=range] { width: 150px; } }
+@media (max-height: 640px) {
+  .logo { font-size: clamp(32px, 10vh, 64px); }
+  .brand .sub { margin-top: 8px; font-size: 13px; }
+  .menu { bottom: 44px; gap: 0; }
+  .menu button { font-size: clamp(17px, 4.6vh, 26px); padding-block: 5px; }
+  .foot { bottom: 12px; }
+  .garage-info { top: 12vh; }
+  .tagline { margin-bottom: 14px; }
+  .stats { gap: 8px; }
+}
 @media (prefers-reduced-motion: reduce) { .screen.active { animation: none; } }
 
 /* dark scrollbars */

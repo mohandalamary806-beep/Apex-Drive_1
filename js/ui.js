@@ -46,7 +46,10 @@ export class UI {
       if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { const n = (i + (e.code === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length; btns[n].focus(); }
       if (e.code === 'ArrowLeft' && this.current === 'garage') this.cycleCar(-1);
       if (e.code === 'ArrowRight' && this.current === 'garage') this.cycleCar(1);
-      if (e.code === 'Escape' && this.current === 'settings') this.go('back');
+      // Esc steps back one level. stopPropagation: Input listens on window, so without this the same key press also
+      // reached the game loop and Esc inside Settings (opened from Pause) resumed the run instead of returning to Pause.
+      if (e.code === 'Escape' && this.current === 'settings') { e.stopPropagation(); this.go('back'); }
+      else if (e.code === 'Escape' && this.current === 'garage') { e.stopPropagation(); this.go('main'); }
     });
   }
 
@@ -93,11 +96,13 @@ export class UI {
     const body = $('#settings-body'); body.innerHTML = '';
     if (this.tab === 'credits') {
       const g = document.createElement('div'); g.className = 'credits';
-      g.innerHTML = `<div><b>BMW M5 F90</b><br>“2018 Bmw M5 F90” by Res1n — CC BY 4.0<br><span class="u">sketchfab.com/Res1n</span></div>
-        <div><b>Road props</b><br>City Kit (Roads) by Kenney — CC0<br><span class="u">kenney.nl</span></div>
-        <div><b>Asphalt &amp; sky</b><br>asphalt_02 and german_town_street by Poly Haven — CC0<br><span class="u">polyhaven.com</span></div>
-        <div><b>Gear selector</b><br>“Gear Selector/Gear shifter/Gear Switch (CVT)” by fikridjojo — CC BY 4.0<br><span class="u">sketchfab.com/DtestING</span></div>
-        <div><b>Engine sound</b><br>“Tuned BMW speeding up” by neilraouf — Freesound #474997<br><span class="u">freesound.org/s/474997</span></div>
+      g.innerHTML = `<div><b>BMW M5 F90</b><br>“2018 BMW M5 (F90)” by OUTPISTON — CC BY-NC-SA 4.0 (non-commercial use only)<br><span class="u">sketchfab.com/outpiston</span></div>
+        <div><b>Gear selector</b><br>“Gear Selector/Gear shifter/Gear Switch (CVT)” by fikridjojo — CC BY 4.0<br><span class="u">sketchfab.com</span></div>
+        <div><b>Engine sound</b><br>“Tuned BMW speeding up” by neilraouf — Freesound #474997 (see the licence on its Freesound page)<br><span class="u">freesound.org/s/474997</span></div>
+        <div><b>Road, city &amp; traffic models</b><br>City Kit (Roads, Commercial, Suburban) and Car Kit by Kenney — CC0<br><span class="u">kenney.nl</span></div>
+        <div><b>Trees, palms &amp; crops</b><br>Stylized Nature MegaKit and Ultimate Nature Pack by Quaternius — CC0<br><span class="u">quaternius.com</span></div>
+        <div><b>Asphalt &amp; sky</b><br>asphalt_02, german_town_street, cedar_bridge_sunset and hansaplatz by Poly Haven — CC0<br><span class="u">polyhaven.com</span></div>
+        <div><b>Driver</b><br>Mixamo character and “Driving” animation — Adobe Mixamo terms<br><span class="u">mixamo.com</span></div>
         <div><b>Engine</b><br>three.js (MIT) · Electron (MIT)</div>
         <div class="muted">BMW, Mercedes-Benz and AMG are trademarks of their respective owners. Non-commercial fan project.</div>`;
       body.appendChild(g); return;
@@ -147,7 +152,7 @@ export class UI {
     const c = CARS[this.carIdx]; if (!c) return;
     $('#g-brand').textContent = c.brand; $('#g-name').textContent = c.name; $('#g-tag').textContent = c.tag;
     const mx = { hp: 700, torque: 900, zero: 6, top: 330, weight: 2300 };
-    const stat = (label, text, frac) => `<div class="stat"><span>${label}</span><b>${text}</b><i style="--f:${Math.round(frac * 100)}%"></i></div>`;
+    const stat = (label, text, frac) => `<div class="stat"><span>${label}</span><b>${text}</b><i style="--f:${Math.round(Math.min(1, Math.max(0, frac)) * 100)}%"></i></div>`;
     const peak = Math.round(c.peakTorque);
     $('#g-stats').innerHTML =
       stat(this.t('power'), c.hp + ' hp', c.hp / mx.hp) + stat(this.t('torque'), peak + ' Nm', peak / mx.torque) +

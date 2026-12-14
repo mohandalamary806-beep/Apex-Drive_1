@@ -145,10 +145,10 @@ export class GameAudio {
   setInterior(b) { this.interior = b; if (this.ctx) this.cabin.frequency.setTargetAtTime(b ? 2600 : 9000, this.ctx.currentTime, 0.15); }
   startEngine() { this.engineOn = true; }
   stopEngine() {
-    this.engineOn = false;
+    this.engineOn = false; this.hornOn = false; // update() stops running, so the horn must be muted here or it stays on while paused
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    [this.windG, this.roadG, this.tireG, this.sOnBus, this.sOffBus].forEach((n) => n && n.gain.setTargetAtTime(0, t, 0.1));
+    [this.windG, this.roadG, this.tireG, this.sOnBus, this.sOffBus, this.hornG].forEach((n) => n && n.gain.setTargetAtTime(0, t, 0.1));
   }
 
   /** Called every frame while driving. */

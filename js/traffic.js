@@ -152,7 +152,8 @@ export class Traffic {
       if (c.dir > 0 && Math.abs(pd - c.d) < 2.4) { const gap = ps - c.s - (c.K.len + 4.9) / 2; if (gap > 0 && gap < gapMin) { gapMin = gap; leaderSpeed = Math.max(pSpeed, 0); } }
       if (gapMin < 40) target = Math.min(target, leaderSpeed + (gapMin - 14) * 0.5);
       if (gapMin < 8) target = Math.min(target, leaderSpeed * 0.5);
-      c.speed += clamp(target - c.speed, -8 * dt, 2.5 * dt);
+      target = Math.max(0, target); // the follow-gap formula goes negative when the gap is tiny and the leader is slow: cars used to reverse
+      c.speed = Math.max(0, c.speed + clamp(target - c.speed, -8 * dt, 2.5 * dt));
       c.blocked = gapMin < 35 && c.speed < c.want - 2.5 ? c.blocked + dt : Math.max(0, c.blocked - dt);
       if (c.blocked > 3.5) {
         const nl = clamp(c.lane + (Math.random() < 0.5 ? -1 : 1), 0, 2), nd = (c.dir > 0 ? 1 : -1) * Road.laneCenter(nl);

@@ -44,7 +44,10 @@ export class Vehicle {
     this.x = x; this.z = z; this.psi = psi;
     this.u = speed; this.v = 0; this.r = 0;
     this.steer = 0; this.gear = 1; this.rpm = this.spec.idle;
-    const g = this.spec.gears; for (let i = g.length - 1; i >= 0; i--) { if ((speed / this.spec.wheelR) * 9.549 * g[i] * this.spec.final < this.spec.redline * 0.6) { this.gear = i + 1; break; } }
+    // pick the highest gear that keeps the engine in a sane range (not lugging, not near the redline).
+    // standstill -> 1st gear (it used to pick the TOP gear, so after R / restart the car had no drive for ~2 s)
+    const g = this.spec.gears, wheelRpm = (speed / this.spec.wheelR) * 9.549, minRpm = Math.max(this.spec.idle * 2.2, 1900), maxRpm = this.spec.redline * 0.6;
+    for (let i = g.length - 1; i > 0; i--) { const r = wheelRpm * g[i] * this.spec.final; if (r >= minRpm && r <= maxRpm) { this.gear = i + 1; break; } }
     if (speed > 1) this.rpm = Math.max(this.spec.idle, (speed / this.spec.wheelR) * 9.549 * this.gearRatio());
     this.shiftTimer = 0; this.revTimer = 0; this.fwdTimer = 0;
     this.ax = 0; this.ay = 0; this.slope = 0;
@@ -53,6 +56,7 @@ export class Vehicle {
     this.spin = [0, 0, 0, 0];
     this.slip = 0; this.absActive = false; this.tcActive = false; this.limiter = false;
     this.thr = 0; this.brk = 0; this.shifted = false;
+    this.slide = 0; // 0..1: how far the rear axle has been broken loose by the handbrake
   }
 
   get kph() { return Math.abs(this.u) * 3.6; }
@@ -110,7 +114,11 @@ export class Vehicle {
     // ---------- steering ----------
     // wheel angle shrinks with speed so the car never asks for more than ~1.1 g
     const maxSteer = Math.min(0.5, Math.atan((11 * L) / Math.max(u * u, 1)));
-    this.steer += (inp.steer * maxSteer - this.steer) * (1 - Math.exp(-dt * 20));
+    const lock = lerp(maxSteer, 0.5, this.slide); // while the tail is out the driver needs real lock to catch it
+    // counter-steer assist (Settings > Gameplay): steers into the slide. `excess` = sideways speed of the rear axle, ~0 while it follows the front wheels
+    const excess = this.v - this.r * this.b;
+    const assist = opt.assist * clamp((excess / Math.max(spd, 4)) * 1.6, -0.4, 0.4) * clamp((spd - 4) / 6, 0, 1) * clamp(Math.abs(excess) / 0.6, 0, 1);
+    this.steer += (clamp(inp.steer * lock + assist, -0.5, 0.5) - this.steer) * (1 - Math.exp(-dt * 20));
     const del = this.steer;
 
     // ---------- engine & gearbox ----------
@@ -237,7 +245,7 @@ export class Vehicle {
       const sm = Math.max(Math.abs(alpha) / 0.16, locked ? 1 : 0, Math.abs(this.spin[i]) > 8 ? 1 : 0);
       if (sm > maxSlip) maxSlip = sm;
     }
-    this.slip = maxSlip;
+    this.slip = maxSlip; // (raised below while the tail is out so the tyres squeal)
 
     // ---------- integrate ----------
     const Fx = sumFx + Fdrag + Frr + Fslope;
@@ -247,10 +255,19 @@ export class Vehicle {
     this.ay += (ayB - this.ay) * clamp(dt * 10, 0, 1);
     this.u += axB * dt;
     // anti-drift: the car goes exactly where the front wheels point (no rear slip)
-    const rWant = (this.u * Math.tan(del)) / L, k = 1 - Math.exp(-dt * 14);
+    // The handbrake (above ~25 km/h) breaks the rear tyres loose: the yaw rate gets stronger and the velocity vector no longer follows the nose
+    // (inertia term), so the car slides sideways; releasing it lets the rear grip again within about a second.
+    // With slide = 0 this is exactly the old behaviour.
+    const slideT = hb * clamp((spd - 6) / 8, 0, 1);
+    this.slide += (slideT - this.slide) * (1 - Math.exp(-dt * (slideT > this.slide ? 9 : 2.2)));
+    const grip = 1 - 0.92 * this.slide, rCap = lerp(9, 1.2, this.slide);
+    const rWant = clamp(((this.u * Math.tan(del)) / L) * (1 + 1.1 * this.slide), -rCap, rCap), k = 1 - Math.exp(-dt * 14);
     this.r += (rWant - this.r) * k;
-    this.v += (rWant * this.b - this.v) * k;
+    this.v -= this.u * this.r * dt * (1 - grip);                        // inertia
+    this.v += (rWant * this.b - this.v) * (1 - Math.exp(-dt * 14 * grip));
+    if (this.slide > 0.01) this.u -= Math.sign(this.u) * Math.min(Math.abs(this.v) * 1.5, 5) * this.slide * dt; // sliding tyres scrub speed
     this.ay = this.u * this.r;
+    this.slip = Math.max(this.slip, this.slide * 1.4);
     if (spd < 0.25 && thr < 0.02 && Math.abs(this.v) < 0.6) { this.u *= 0.93; this.v *= 0.9; this.r *= 0.85; }
     this.psi += this.r * dt;
     const c = Math.cos(this.psi), sn = Math.sin(this.psi);
