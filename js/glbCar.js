@@ -15,6 +15,7 @@ const MODEL = {
   glassMat: /_windows$/,                // windows and light covers
   lightMat: /_lights$/,                 // head + tail lights (one atlas, split by position)
   tyreMat: /_tyre$/,
+  cabMat: /_cab$/,                      // interior trim: the rear-view mirror housing is part of it
   spinMat: /_(tyre|wheel|rotor)$/,      // everything that rolls with the wheel
   caliperMat: /_misc$/,                 // only the triangles inside a wheel are calipers
   steerNode: 'Object_138',              // the steering wheel
@@ -30,6 +31,15 @@ const MIRRORS = [
   { c: [-0.956, 1.029, 0.537], n: [0.327, 0.05, -0.944], w: 0.17, h: 0.112, side: 1 },    // passenger (right) mirror
   { c: [0, 1.225, 0.343], w: 0.22, h: 0.06, side: 0, interiorOnly: true },                // rear-view mirror (aimed automatically)
 ];
+
+// Rear-view mirror. The model's housing faces straight back, but the driver sits to its left, so the live glass (aimed at the eye by the law of
+// reflection) stuck out of the housing at an angle and floated 5 cm behind it. The housing body (measured box, normalised frame: +X forward, +Z right)
+// is split off and turned to face the driver, and the glass is placed on its rear face (tilt frame, metres).
+const REAR_BOX = { x: [0.255, 0.405], y: [1.195, 1.28], z: 0.135 };
+const REAR_PIVOT = new V(0.30, 1.235, 0);   // normalised frame: the ball joint under the stalk
+const REAR_FACE = new V(0, 1.236, -0.278);  // tilt frame: centre of the housing's rear face
+const REAR_FACE_N = new V(0, -0.03, 1);     // ... and the way it faces in the file
+const REAR_DOWN = 0.04;                     // same value as mirrors.js: the mirror looks slightly down at the road
 
 function ensureIndexed(g) {
   if (g.index) return g;
@@ -112,7 +122,7 @@ function prepare(scene, length) {
   const tpl = new THREE.Group(); tpl.name = 'm5';
   const body = new THREE.Group(); body.name = 'body';
   const steerParts = [], spinParts = [[], [], [], []], calParts = [[], [], [], []];
-  const paintMats = new Set(), headMats = new Set(), tailMats = new Set();
+  const paintMats = new Set(), headMats = new Set(), tailMats = new Set(), rearParts = [];
   let headLights = null, tailLights = null, clearLens = null;
 
   for (const { name, mat, g } of parts) {
@@ -151,7 +161,18 @@ function prepare(scene, length) {
       if (lens) mk(lens, clearLens, body);
       continue;
     }
+    if (MODEL.cabMat.test(mname)) { // split the rear-view mirror housing off the interior trim so it can be turned towards the driver
+      const [rest, mir] = partition(g, 1, (x, y, z) => (x > REAR_BOX.x[0] && x < REAR_BOX.x[1] && y > REAR_BOX.y[0] && y < REAR_BOX.y[1] && Math.abs(z) < REAR_BOX.z ? 0 : -1));
+      if (mir) mk(mir, mat, null, rearParts);
+      if (rest) mk(rest, mat, body);
+      continue;
+    }
     mk(g, mat, body);
+  }
+  if (rearParts.length) {
+    const rear = new THREE.Group(); rear.name = 'rearMirror'; rear.position.copy(REAR_PIVOT);
+    rearParts.forEach((o) => { o.position.copy(REAR_PIVOT).negate(); rear.add(o); });
+    body.add(rear);
   }
 
   centers.forEach((c, i) => {
@@ -190,7 +211,10 @@ export function buildGlbCar(spec, tpl, colorHex) {
   const paints = [];
   model.traverse((o) => { if (o.isMesh && ud.paintMats.has(o.material)) { if (!o.userData.paint) { o.material = o.material.clone(); } paints.push(o.material); } });
   const glassMeshes = []; model.traverse((o) => { if (o.isMesh && MODEL.glassMat.test(o.material.name)) glassMeshes.push(o); });
-  const eye = new V(-0.39, 1.09, 0.3);
+  const eye = new V(-0.39, 1.09, 0.3); // camera
+  // where the driver's head sits (the camera stays as it was so the cockpit view is unchanged): 16 cm higher and 10 cm further forward than the eye.
+  // Before, the head was anchored to the camera, which left the pelvis ~15 cm inside the seat cushion, the back inside the seat back and the arms fully stretched.
+  const driverAt = new V(-0.39, 1.25, 0.2);
   const spots = [];
   for (const sd of [-1, 1]) {
     const sp = new THREE.SpotLight(0xfff3dc, 0, 140, 0.5, 0.6, 1.2); sp.position.set(sd * 0.62, 0.7, -2.3); tilt.add(sp);
@@ -203,8 +227,15 @@ export function buildGlbCar(spec, tpl, colorHex) {
   const headMats = [...ud.headMats], tailMats = [...ud.tailMats];
   model.updateMatrix(); // the model is turned 90 deg inside `tilt`: bring the mirror positions into the tilt frame
   const mirrorRig = ud.mirrors.map((m) => ({ ...m, pos: m.pos.clone().applyMatrix4(model.matrix), normal: m.normal ? m.normal.clone().transformDirection(model.matrix) : null }));
+  const rearGroup = model.getObjectByName('rearMirror'), rearSpec = mirrorRig.find((m) => m.side === 0 && m.interiorOnly);
+  if (rearGroup && rearSpec) {
+    const n = eye.clone().sub(REAR_FACE).normalize().add(new V(0, -REAR_DOWN, 1).normalize()).normalize(); // direction the glass must face (law of reflection, as in mirrors.js)
+    const qT = new THREE.Quaternion().setFromUnitVectors(REAR_FACE_N.clone().normalize(), n), pivotT = REAR_PIVOT.clone().applyMatrix4(model.matrix);
+    rearGroup.quaternion.copy(model.quaternion).invert().multiply(qT).multiply(model.quaternion); // the same turn, expressed inside the rotated model
+    rearSpec.pos.copy(REAR_FACE).sub(pivotT).applyQuaternion(qT).add(pivotT).addScaledVector(n, 0.003);
+  }
   const api = {
-    root, tilt, wheels, eye, spots, spec, paint: paints[0], isGlb: true, mirrorRig, isInterior: true, floorY: 0.27,
+    root, tilt, wheels, eye, driverAt, spots, spec, paint: paints[0], isGlb: true, mirrorRig, isInterior: true, floorY: 0.27,
     wheelRig: { pos: new V(ud.hub.z, ud.hub.y, -ud.hub.x), radius: ud.radius, tilt: STEER_TILT }, gearPos: new V(-0.03, 0.83, -0.12),
     setView(isInterior) { api.isInterior = isInterior; glassMeshes.forEach((m) => (m.visible = !isInterior)); interiorGroup.visible = isInterior; },
     setColor(hex) { paints.forEach((m) => { m.color.setHex(hex); m.needsUpdate = true; }); },

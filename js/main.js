@@ -120,7 +120,7 @@ function spawnCar() {
   if (state !== 'playing') parkCar();
   syncCar(0);
 }
-function parkCar() { const p = Road.roadPoint(0, 12.25); veh.reset(p.x, p.z, p.psi, 0); applyDrive(); }
+function parkCar() { const p = Road.roadPoint(0, 12.25); veh.reset(p.x, p.z, p.psi, 0); applyDrive(); if (driver) driver.sync(); }
 
 function enterMenuCamera() {
   rig.setMode('orbit'); car.setView(false); audio.setInterior(false);
@@ -142,7 +142,7 @@ async function startDriveInner() {
   audio.init();
   await fade(async () => {
     const p = Road.roadPoint(0, Road.laneCenter(1));
-    veh.reset(p.x, p.z, p.psi, 25); applyDrive();
+    veh.reset(p.x, p.z, p.psi, 25); applyDrive(); if (driver) driver.sync();
     await world.preload(0);
     traffic.setCount(0, 0); traffic.setCount(TRAFFIC[settings.traffic], 0);
     state = 'playing'; camMode = 'interior'; input.resetLook(1.9); rig.setMode('interior'); car.setView(true); audio.setInterior(true); audio.startEngine();
@@ -167,7 +167,7 @@ function setCam(mode) {
 function resetOnRoad() {
   Road.toRoad(veh.x, veh.z, roadInfo);
   const d = clamp(roadInfo.d, 2, 12), lane = Math.round((d - Road.MEDIAN) / Road.LANE_W - 0.5), c = Road.laneCenter(clamp(lane, 0, 2));
-  const p = Road.roadPoint(roadInfo.s, c); veh.reset(p.x, p.z, p.psi, 0); applyDrive(); toast('reset');
+  const p = Road.roadPoint(roadInfo.s, c); veh.reset(p.x, p.z, p.psi, 0); applyDrive(); if (driver) driver.sync(); toast('reset');
 }
 
 // ---------- driving ----------

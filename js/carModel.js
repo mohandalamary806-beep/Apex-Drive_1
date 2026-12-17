@@ -214,7 +214,7 @@ export function buildCar(spec, colorHex) {
   });
 
   // ---- cockpit (interior view only) ----
-  const eyeF = s.rf - 0.25, eyeY = s.roofY - 0.34, wheelF = eyeF + 0.52, dashY = s.hoodY - 0.015, drvX = -0.36;
+  const cushionTop = Math.min(0.52, s.roofY - 0.88), eyeF = s.rf - 0.25, eyeY = s.roofY - 0.34, wheelF = eyeF + 0.52, dashY = s.hoodY - 0.015, drvX = -0.36;
   const leather = mat({ color: 0x23262c, roughness: 0.72 }), panel = mat({ color: 0x30343b, roughness: 0.65 }), pillar = mat({ color: 0x2a2d33, roughness: 0.85, side: THREE.DoubleSide });
   const dashD = s.wf - wheelF, dashC = (wheelF + 0.1 + s.wf + 0.1) / 2;
   const dash = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.34, dashD), leather); P(dash, 0, dashY - 0.17, dashC); interior.add(dash);
@@ -251,9 +251,9 @@ export function buildCar(spec, colorHex) {
   interior.add(sw);
   // seats
   for (const sx of [drvX, 0.36]) {
-    const cu = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.52), leather); P(cu, sx, 0.46, eyeF - 0.18); interior.add(cu);
-    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.12), leather); P(bk, sx, 0.82, eyeF - 0.46); bk.rotation.x = -0.18; interior.add(bk);
-    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.1), leather); P(hd, sx, 1.22, eyeF - 0.52); interior.add(hd);
+    const cu = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.52), leather); P(cu, sx, cushionTop - 0.06, eyeF - 0.18); // top 0.52 (lower in the low-roofed GT) interior.add(cu);
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.12), leather); P(bk, sx, cushionTop + 0.3, eyeF - 0.46); bk.rotation.x = -0.18; interior.add(bk);
+    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.1), leather); P(hd, sx, cushionTop + 0.7, eyeF - 0.52); interior.add(hd);
   }
   const rear = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 0.18), leather); P(rear, 0, 0.78, s.rr - 0.1); interior.add(rear);
   const rseat = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 0.5), leather); P(rseat, 0, 0.46, s.rr + 0.3); interior.add(rseat);
@@ -275,10 +275,12 @@ export function buildCar(spec, colorHex) {
   const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.02), black); P(stalk, 0, s.roofY - 0.08, s.rf - 0.06); interior.add(stalk);
 
   const eye = new THREE.Vector3(drvX, eyeY, -eyeF);
+  // driver body anchor: lifted so the pelvis (hip joint 0.738 m under the head anchor) rests 5 cm above the cushion top; the camera `eye` is unchanged
+  const driverAt = eye.clone(); driverAt.y += Math.max(0, cushionTop + 0.05 + 0.738 - eyeY);
   mirrorRig.push({ pos: new THREE.Vector3(0, s.roofY - 0.12, -(s.rf - 0.1) + 0.02), w: 0.22, h: 0.055, side: 0, interiorOnly: true }); // rear-view mirror glass
 
   const api = {
-    root, tilt, wheels, eye, spots, paint, spec, mirrors, mirrorRig, isInterior: true, floorY: 0.37,
+    root, tilt, wheels, eye, driverAt, spots, paint, spec, mirrors, mirrorRig, isInterior: true, floorY: 0.37,
     wheelRig: { pos: new THREE.Vector3(drvX, eyeY - 0.27, -wheelF), radius: 0.175, tilt: 0.38 }, gearPos: new THREE.Vector3(0, 0.83, -(eyeF + 0.1)),
     setView(isInterior) { api.isInterior = isInterior; interior.visible = isInterior; exterior.visible = !isInterior; },
     setColor(hex) { paint.color.setHex(hex); },
